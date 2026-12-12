@@ -40,7 +40,7 @@ jobs:
 
       - name: Build and push
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-web3-agent
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot
         run: |
           set -euo pipefail
           args=( -f docker/Dockerfile )
@@ -62,7 +62,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           DOCKERHUB: ${{ secrets.DOCKERHUB }}
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-web3-agent
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot
         run: |
           python3 docker/sync-dockerhub-overview.py \
             "$REPO" \
@@ -96,7 +96,7 @@ jobs:
 
       - name: Build amd64 MausBot image
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           # Native x86 build: fast, and identical to what x86 users get today.
@@ -108,7 +108,7 @@ jobs:
 
       - name: Smoke-test amd64 MausBot container
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           IMAGE="$REPO:sha-${GITHUB_SHA::7}-amd64"
@@ -219,7 +219,7 @@ jobs:
 
       - name: Push amd64 MausBot image
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           docker push "$REPO:sha-${GITHUB_SHA::7}-amd64"
@@ -232,7 +232,7 @@ jobs:
 
       - name: Build arm64 MausBot image
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           docker buildx build --platform linux/arm64 \
@@ -241,7 +241,7 @@ jobs:
 
       - name: Smoke-test arm64 MausBot container
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           IMAGE="$REPO:sha-${GITHUB_SHA::7}-arm64"
@@ -299,14 +299,14 @@ jobs:
 
       - name: Push arm64 MausBot image
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           docker push "$REPO:sha-${GITHUB_SHA::7}-arm64"
 
       - name: Publish multi-arch MausBot tags
         env:
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           set -euo pipefail
           SHA_TAG="$REPO:sha-${GITHUB_SHA::7}"
@@ -326,7 +326,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           DOCKERHUB: ${{ secrets.DOCKERHUB }}
-          REPO: ${{ env.DOCKERHUB_USER }}/dsh-haven-mausbot
+          REPO: ${{ env.DOCKERHUB_USER }}/openfilebot-mausbot
         run: |
           python3 docker/sync-dockerhub-overview.py \
             "$REPO" \

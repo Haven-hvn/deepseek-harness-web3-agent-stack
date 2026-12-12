@@ -1,10 +1,10 @@
-# Haven Web3 Agent + OpenMausBot GUI (`havencto/dsh-haven-mausbot`)
+# Haven Web3 Agent + OpenMausBot GUI (`havencto/openfilebot-mausbot`)
 
 All-in-one single-container image bundling the **OpenMausBot Web / Desktop / Mobile GUI**, **DeepSeek Harness (`dsh`)** with the Haven Web3 plugin stack (15 plugins), **Prowlarr**, **qBittorrent**, **`yt-dlp`**, **`ffmpeg`**, and the **Observatory** status dashboard.
 
 Designed for single-container runtimes with **no `docker compose` required** (`wslc`, plain `docker run`, or `podman run`). OpenMausBot is the sole communication surface and wallet owner (no XMTP/Convos, no Transmission).
 
-> Looking for the smaller headless **Convos / XMTP** variant (with Transmission failover, no GUI)? See [`havencto/dsh-haven-web3-agent`](https://hub.docker.com/r/havencto/dsh-haven-web3-agent).
+> Looking for the smaller headless **Convos / XMTP** variant (with Transmission failover, no GUI)? See [`havencto/openfilebot`](https://hub.docker.com/r/havencto/openfilebot).
 
 ## Quickstart (single command)
 
@@ -19,7 +19,7 @@ docker run -d --name openfilebot \
   -e MODEL_ID=your-model-id \
   -e MODEL_API_KEY=your-key \
   -e OMB_PUBLIC_URL=http://192.168.1.50:8799 \
-  havencto/dsh-haven-mausbot:latest
+  havencto/openfilebot-mausbot:latest
 
 docker logs -f openfilebot
 ```
@@ -77,7 +77,7 @@ wslc run -d --name openfilebot \
   -e ACCEPT_HOT_WALLET_RISK=yes \
   -e MODEL_BASE_URL=http://host.wslc.internal:1234/v1 \
   -e MODEL_ID=bonsai27b \
-  havencto/dsh-haven-mausbot:latest
+  havencto/openfilebot-mausbot:latest
 ```
 
 Local-model turns are protected: pi-ai sends neither `store` nor the `developer` role, uses `max_tokens`, has one-hour idle/total provider timeouts, and the agent process preloads a one-hour undici body-timeout override. MausBot's turn timers are seeded to 60 minutes (`OMB_TURN_STALL_MS`, `OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS`, `rooms.turnTimeoutMinutes`); its OpenAI-compatible driver streaming idle timeout is also raised to one hour (`OPENMAUS_OPENAI_COMPAT_IDLE_TIMEOUT_MS`, default three minutes — without this a reasoning model that goes quiet mid-stream dies with "Streaming idle timeout elapsed"). `OMB_TOOL_STALL_MS` keeps its two-hour default. Set `MODEL_CONTEXT_WINDOW=65536` for a 64K local model instead of the 128K default.
@@ -109,6 +109,6 @@ For phone/other-device pairing, publish `8799` on the host LAN interface and set
 
 - **Hot wallets**: keys live in `/data/keys` (`0600`) and are managed by the agent. Refuses to instantiate without `ACCEPT_HOT_WALLET_RISK=yes`. Bring your own key with `-e AGENT_EVM_KEY=0x...` (64 hex chars).
 - **Testnet defaults**: Sepolia, Base Sepolia, Filecoin Calibration, Arkiv Rabdi. Deposit only testnet funds or amounts you can afford to lose.
-- **Persistent state**: everything lives in the `/data` volume (wallets, `dsh` profile/sessions, OpenMausBot chats/settings, Prowlarr indexers, downloads, logs). Existing `havencto/dsh-haven-web3-agent:latest` volumes upgrade in place.
+- **Persistent state**: everything lives in the `/data` volume (wallets, `dsh` profile/sessions, OpenMausBot chats/settings, Prowlarr indexers, downloads, logs). Existing `havencto/openfilebot:latest` volumes upgrade in place.
 
 Source & full documentation: [Haven-hvn/openfilebot](https://github.com/Haven-hvn/openfilebot).

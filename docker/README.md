@@ -4,12 +4,12 @@ Two Docker Hub images are built from this directory:
 
 | Docker Hub Image | Communication Surface | Torrent Clients | Best For |
 |---|---|---|---|
-| [`havencto/dsh-haven-web3-agent:latest`](https://hub.docker.com/r/havencto/dsh-haven-web3-agent) (`docker/Dockerfile`) | Convos / XMTP (QR invite) + Observatory (`:8787`) | qBittorrent + Transmission | Lightweight headless autonomous agent |
-| [`havencto/dsh-haven-mausbot:latest`](https://hub.docker.com/r/havencto/dsh-haven-mausbot) (`docker/Dockerfile.mausbot`) | OpenMausBot Web / Desktop / Mobile GUI (`:8799`) + Observatory (`:8787`) | qBittorrent only | Single-container GUI all-in-one (`wslc`, Docker, Podman — no compose) |
+| [`havencto/openfilebot:latest`](https://hub.docker.com/r/havencto/openfilebot) (`docker/Dockerfile`) | Convos / XMTP (QR invite) + Observatory (`:8787`) | qBittorrent + Transmission | Lightweight headless autonomous agent |
+| [`havencto/openfilebot-mausbot:latest`](https://hub.docker.com/r/havencto/openfilebot-mausbot) (`docker/Dockerfile.mausbot`) | OpenMausBot Web / Desktop / Mobile GUI (`:8799`) + Observatory (`:8787`) | qBittorrent only | Single-container GUI all-in-one (`wslc`, Docker, Podman — no compose) |
 
 ---
 
-## Headless XMTP/Convos image (`havencto/dsh-haven-web3-agent`)
+## Headless XMTP/Convos image (`havencto/openfilebot`)
 
 Single fat image: dsh CLI + web3 agent stack + Prowlarr, qBittorrent,
 Transmission, ffmpeg, yt-dlp, and the Convos CLI. First boot instantiates
@@ -19,14 +19,14 @@ every boot starts the supervisor tree and prints a Convos invite QR.
 ## Run
 
 ```sh
-podman build -f docker/Dockerfile -t dsh-haven-web3-agent:latest .
+podman build -f docker/Dockerfile -t openfilebot:latest .
 podman run -d --name openfilebot \
   -v agent-data:/data \
   -e ACCEPT_HOT_WALLET_RISK=yes \
   -e MODEL_BASE_URL=https://your-openai-compatible-endpoint/v1 \
   -e MODEL_ID=your-model-id \
   -e MODEL_API_KEY=your-key \
-  dsh-haven-web3-agent:latest
+  openfilebot:latest
 podman logs -f openfilebot   # instantiation summary, then services, then the QR
 ```
 
@@ -133,10 +133,10 @@ reads are free).
 
 ---
 
-## All-in-one GUI image (`havencto/dsh-haven-mausbot` — OpenMausBot + dsh + Prowlarr + qBittorrent)
+## All-in-one GUI image (`havencto/openfilebot-mausbot` — OpenMausBot + dsh + Prowlarr + qBittorrent)
 
 Built from `docker/Dockerfile.mausbot` and published as a standalone Docker Hub
-repository: **`havencto/dsh-haven-mausbot:latest`** (full overview in
+repository: **`havencto/openfilebot-mausbot:latest`** (full overview in
 `docker/mausbot/README.md`). Bundles the **OpenMausBot Web/Desktop/Mobile GUI**
 on top of the Haven web3 `dsh` stack, Prowlarr, qBittorrent, `yt-dlp`, `ffmpeg`,
 and Observatory in a **single container** — no `docker compose`, no Transmission,
@@ -155,7 +155,7 @@ docker run -d --name openfilebot \
   -e MODEL_BASE_URL=https://your-openai-compatible-endpoint/v1 \
   -e MODEL_ID=your-model-id \
   -e MODEL_API_KEY=your-key \
-  havencto/dsh-haven-mausbot:latest
+  havencto/openfilebot-mausbot:latest
 
 docker logs -f openfilebot   # prints wallet addresses and OpenMausBot pairing link
 ```
@@ -163,7 +163,7 @@ docker logs -f openfilebot   # prints wallet addresses and OpenMausBot pairing l
 Or build locally:
 
 ```sh
-docker build -f docker/Dockerfile.mausbot -t dsh-haven-mausbot:latest .
+docker build -f docker/Dockerfile.mausbot -t openfilebot-mausbot:latest .
 ```
 
 - **OpenMausBot GUI**: open the one-time sign-in link printed in container logs
