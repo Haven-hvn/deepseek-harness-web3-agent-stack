@@ -167,7 +167,7 @@ jobs:
           # Verify wrapper --version probe stays clean on stdout.
           ver=$(docker exec -u maus smoke /opt/agent/dsh-acp-wrapper.sh --version)
           echo "dsh-acp-wrapper --version: $ver"
-          echo "$ver" | grep -qE '^0\.2\.3-alpha\.4'
+          echo "$ver" | grep -qE '^0\.3\.0-alpha\.1'
 
           # Verify ACP stdio JSON-RPC initialize + session/new answer cleanly on
           # stdout with zero stray non-JSON output and advertise `spark/test-model`.
@@ -295,7 +295,7 @@ jobs:
           # Catches a wrong-arch native addon even when the JS layer starts.
           ver=$(docker exec -u maus smoke-arm64 /opt/agent/dsh-acp-wrapper.sh --version)
           echo "arm64 dsh-acp-wrapper --version: $ver"
-          echo "$ver" | grep -qE '^0\.2\.3-alpha\.4'
+          echo "$ver" | grep -qE '^0\.3\.0-alpha\.1'
 
       - name: Push arm64 MausBot image
         env:

@@ -275,7 +275,7 @@ const settle = (ms = 100) => new Promise(done => setTimeout(done, ms))
 /** In-memory session-data provider: alpha.4 SessionDataService is abstract. */
 class MemorySessionData extends SessionDataService {
   protected async createData(header: SessionHeader, options: SessionDataCreateOptions): Promise<SessionData> {
-    return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'))
+    return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'), this)
   }
   async open(_id: SessionId, _options: SessionDataWriteOptions | SessionDataReadOptions): Promise<never> {
     throw new Error('memory session data: open unsupported')
@@ -300,7 +300,7 @@ async function harness(config: Partial<channelXmtp.Config> = {}, options: { sess
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop)
   ctx.llm.registerAdapter(['mock'], llm)
   ctx.provide('agentDefaultModel', {
     currentSelection: () => ({ provider: 'mock', model: 'mock' }),
@@ -812,12 +812,13 @@ describe('consent auto-allow sweep', () => {
     ctx.wallet.register('evm', new FakeWalletAdapter())
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionData)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop)
     ctx.llm.registerAdapter(['mock'], new MockLlmAdapter())
     ctx.provide('agentDefaultModel', { currentSelection: () => ({ provider: 'mock', model: 'mock' }) })
     await ctx.plugin(channelXmtp, { wallet: 'agent', env: 'dev', reconnectDelayMs: 0 })

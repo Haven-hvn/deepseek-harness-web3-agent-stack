@@ -38,7 +38,7 @@ jobs:
           npm --prefix ../haven-aol/packages/typescript ci --no-audit --no-fund --ignore-scripts
           npm --prefix ../haven-aol/packages/typescript run build
 
-      # dsh 0.2.3 requires Node ^24.22.3 (package engines); the runner default
+      # dsh 0.3.0 requires Node ^24.22.3 (package engines); the runner default
       # is older, so pin the toolcache explicitly.
       - uses: actions/setup-node@v4
         with:

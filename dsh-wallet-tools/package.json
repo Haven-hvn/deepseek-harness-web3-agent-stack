@@ -1,6 +1,6 @@
 {
   "name": "dsh-wallet-tools",
-  "description": "Wallet tools for DeepSeek Harness: exposes ctx.wallet address/balances as model-facing tools (wallet_info) via dsh-tools seam \u2014 proper harness tool bundle, no profile persona shortcut",
+  "description": "Wallet tools for DeepSeek Harness: exposes ctx.wallet address/balances as model-facing tools (wallet_info) via dsh-tools seam — proper harness tool bundle, no profile persona shortcut",
   "version": "0.1.0",
   "type": "module",
   "main": "lib/index.js",
@@ -30,20 +30,22 @@
     "prepare": "tsdown"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+    "@deepseek-ai/schemastery": "3.20.0-alpha.4"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0-alpha.2",
-    "@deepseek-ai/dsh-tools": "0.2.3-alpha.4",
+    "@deepseek-ai/cordis": "~4.2.0-alpha.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-alpha.1",
     "dsh-wallet": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0-alpha.2",
-    "@deepseek-ai/dsh-llm": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-session-projection": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-system-prompt": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-tool-registry-native": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-tools": "0.2.3-alpha.4",
+    "@deepseek-ai/cordis": "4.2.0-alpha.4",
+    "@deepseek-ai/dsh-llm": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-session": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-session-data": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-session-projection": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-system-prompt": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-tool-registry-native": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-alpha.1",
     "vitest": "5.1.2"
   }
 }

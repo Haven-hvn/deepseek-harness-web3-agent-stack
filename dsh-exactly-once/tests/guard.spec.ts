@@ -256,7 +256,7 @@ function fakeExec(over: {
 /** In-memory session-data provider: alpha.4 SessionDataService is abstract. */
 class MemorySessionData extends SessionDataService {
   protected async createData(header: SessionHeader, options: SessionDataCreateOptions): Promise<SessionData> {
-    return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'))
+    return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'), this)
   }
   async open(_id: SessionId, _options: SessionDataWriteOptions | SessionDataReadOptions): Promise<never> {
     throw new Error('memory session data: open unsupported')

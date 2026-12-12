@@ -32,6 +32,21 @@ import {
 import * as havenAol from '../src/index.ts'
 import { internals } from '../src/aol.ts'
 import { AolSigningError } from '../src/types.ts'
+import { checkSessionLog as __checkSessionLog } from '@deepseek-ai/dsh-session'
+import type { SessionHeader as __SessionHeader, SessionId as __SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData as __ArraySessionData, SessionDataService as __SessionDataService } from '@deepseek-ai/dsh-session-data'
+import type { SessionData as __SessionData, SessionDataCreateOptions as __CreateOptions, SessionDataReadOptions as __ReadOptions, SessionDataWriteOptions as __WriteOptions } from '@deepseek-ai/dsh-session-data'
+
+/** In-memory session-data provider: SessionDataService is abstract and the projection registry requires one. */
+class HarnessSessionData extends __SessionDataService {
+  protected async createData(header: __SessionHeader, options: __CreateOptions): Promise<__SessionData> {
+    return new __ArraySessionData(__checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'), this)
+  }
+  async open(_id: __SessionId, _options: __WriteOptions | __ReadOptions): Promise<never> {
+    throw new Error('memory session data: open unsupported')
+  }
+}
+
 
 const testSignal = new AbortController().signal
 const VERIFIER = '0x1111111111111111111111111111111111111111'
@@ -47,6 +62,7 @@ afterEach(() => {
 
 async function harness() {
   const ctx = new Context()
+  await ctx.plugin(HarnessSessionData)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)

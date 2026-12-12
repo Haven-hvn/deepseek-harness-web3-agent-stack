@@ -67,6 +67,7 @@ describe('tools/pre-execute gate (through the executor)', () => {
     policy?: Partial<treasuryPolicy.Config>
   }) {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionData)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
@@ -246,7 +247,7 @@ function textResponse(text: string): StreamChunk[] {
 /** In-memory session-data provider: alpha.4 SessionDataService is abstract. */
 class MemorySessionData extends SessionDataService {
   protected async createData(header: SessionHeader, options: SessionDataCreateOptions): Promise<SessionData> {
-    return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'))
+    return new ArraySessionData(checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'), this)
   }
   async open(_id: SessionId, _options: SessionDataWriteOptions | SessionDataReadOptions): Promise<never> {
     throw new Error('memory session data: open unsupported')
@@ -268,7 +269,7 @@ describe('agent/request gate (through the agent loop)', () => {
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop)
     await mountTreasury(ctx, options)
     ctx.llm.registerAdapter(['mock'], adapter)
     return { ctx, adapter }

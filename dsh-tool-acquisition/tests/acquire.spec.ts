@@ -19,6 +19,21 @@ import { TransmissionClient } from '../src/transmission.ts'
 import { storeReleaseLinks } from 'dsh-tool-prowlarr/links'
 import { resolveConfig } from '../src/index.ts'
 import type { AcquireResult } from '../src/types.ts'
+import { checkSessionLog as __checkSessionLog } from '@deepseek-ai/dsh-session'
+import type { SessionHeader as __SessionHeader, SessionId as __SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData as __ArraySessionData, SessionDataService as __SessionDataService } from '@deepseek-ai/dsh-session-data'
+import type { SessionData as __SessionData, SessionDataCreateOptions as __CreateOptions, SessionDataReadOptions as __ReadOptions, SessionDataWriteOptions as __WriteOptions } from '@deepseek-ai/dsh-session-data'
+
+/** In-memory session-data provider: SessionDataService is abstract and the projection registry requires one. */
+class HarnessSessionData extends __SessionDataService {
+  protected async createData(header: __SessionHeader, options: __CreateOptions): Promise<__SessionData> {
+    return new __ArraySessionData(__checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'), this)
+  }
+  async open(_id: __SessionId, _options: __WriteOptions | __ReadOptions): Promise<never> {
+    throw new Error('memory session data: open unsupported')
+  }
+}
+
 
 const PASS = 'client-secret'
 const MAGNET = 'magnet:?xt=urn:btih:43f4001de4ab25d521c63684e2b69804193ed9d9&dn=Sintel'
@@ -622,6 +637,7 @@ async function mount(config: AcquisitionPlugin.Config = {}): Promise<{
   call: (name: string, args: unknown) => Promise<{ isError: boolean; value: unknown; content: ReadonlyArray<{ type: string; text?: string }> }>
 }> {
   const ctx = new Context()
+  await ctx.plugin(HarnessSessionData)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)

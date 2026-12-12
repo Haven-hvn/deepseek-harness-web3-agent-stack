@@ -12,6 +12,21 @@ import ToolRuntime from '@deepseek-ai/dsh-tools'
 import * as erc8004 from '../src/index.ts'
 import { buildDefaultCard, Erc8004Backend } from '../src/erc8004.ts'
 import { MemoryCredentials } from '../../dsh-wallet/tests/helpers/memory-credentials.ts'
+import { checkSessionLog as __checkSessionLog } from '@deepseek-ai/dsh-session'
+import type { SessionHeader as __SessionHeader, SessionId as __SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData as __ArraySessionData, SessionDataService as __SessionDataService } from '@deepseek-ai/dsh-session-data'
+import type { SessionData as __SessionData, SessionDataCreateOptions as __CreateOptions, SessionDataReadOptions as __ReadOptions, SessionDataWriteOptions as __WriteOptions } from '@deepseek-ai/dsh-session-data'
+
+/** In-memory session-data provider: SessionDataService is abstract and the projection registry requires one. */
+class HarnessSessionData extends __SessionDataService {
+  protected async createData(header: __SessionHeader, options: __CreateOptions): Promise<__SessionData> {
+    return new __ArraySessionData(__checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, 'snapshot'), this)
+  }
+  async open(_id: __SessionId, _options: __WriteOptions | __ReadOptions): Promise<never> {
+    throw new Error('memory session data: open unsupported')
+  }
+}
+
 
 async function harness() {
   const ctx = new Context()
@@ -20,6 +35,7 @@ async function harness() {
   await ctx.plugin(WalletRuntime as any, {
     wallets: { agent: { chain: 'evm', wallet: 'agent-main', keyRef: 'HAVEN_PRIVATE_KEY' } },
   })
+  await ctx.plugin(HarnessSessionData)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
@@ -254,6 +270,7 @@ describe('exactly-once: timeout-after-broadcast + read-back (real register path)
     await ctx.plugin(WalletRuntime as any, {
       wallets: { agent: { chain: 'evm', wallet: 'agent-main', keyRef: 'HAVEN_PRIVATE_KEY' } },
     })
+    await ctx.plugin(HarnessSessionData)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — 2026-12-11
+
+- chore(deps): upgrade harness train to dsh 0.3.0-alpha.1 (cordis
+  4.2.0-alpha.4, schemastery 3.20.0-alpha.4)
+  - Bump every `@deepseek-ai/dsh-*` peer, the `@deepseek-ai/dsh` CLI pin
+    (Dockerfile, Dockerfile.mausbot, native/README) and the CI version
+    smokes. `minimumReleaseAgeExclude` now allows `@deepseek-ai/*`.
+  - `SessionProjectionRegistry` now requires a `sessionData` provider and
+    `ArraySessionData` binds its service: spec harnesses mount an in-memory
+    provider first and construct data with `(log, this)`.
+  - `dsh-agent-loop` no longer accepts `agents` config; harnesses mount it
+    with no config. No runtime source used the removed APIs.
+  - Sibling `dsh-arrr` upgraded in step (same pins).
+
 ## Unreleased — 2026-12-09
 
 - feat(bankr): replace the mint.club royalty-router with Bankr launches

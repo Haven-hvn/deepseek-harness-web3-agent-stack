@@ -43,7 +43,7 @@ register/launch/claim spend real ETH and stay behind explicit asks.
 # after pulling stack changes:
 # The CLI must match the stack's @deepseek-ai/dsh-* peers exactly: dsh
 # denies a bundle whose peers don't satisfy the running version.
-npm i -g @deepseek-ai/dsh@0.2.3-alpha.4
+npm i -g @deepseek-ai/dsh@0.3.0-alpha.1
 pnpm install --no-frozen-lockfile && pnpm -r build
 # After a dsh version change, re-resolve the profile install so it carries no
 # packages from the previous version (same set as the Dockerfile; STACK is

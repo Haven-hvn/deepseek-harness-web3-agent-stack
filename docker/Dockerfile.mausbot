@@ -63,7 +63,7 @@ RUN case "${TARGETARCH}" in \
 # plugin's @deepseek-ai/dsh-* peers against this runtime version at
 # `dsh plugin add` and profile boot, so this pin must equal the stack's peers.
 RUN npm i -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs \
-      @deepseek-ai/dsh@0.2.3-alpha.4 pnpm@11.7.0 \
+      @deepseek-ai/dsh@0.3.0-alpha.1 pnpm@11.7.0 \
     && npm cache clean --force
 
 # Agent helper runtime: keys.mjs (--no-xmtp) needs only viem.
