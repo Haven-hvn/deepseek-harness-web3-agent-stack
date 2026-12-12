@@ -154,7 +154,7 @@ cd "$STACK/dsh-channel-xmtp" && npx tsdown 2>&1 | grep -E "Build complete|ERROR"
 cd "$STACK/dsh-goal-autonomy" && npx tsdown 2>&1 | grep -E "Build complete|ERROR" | tail -n 5
 cd "$STACK/dsh-wallet-tools" && npx tsdown 2>&1 | grep -E "Build complete|ERROR" | tail -n 5
 cd "$STACK/../dsh-arrr/dsh-tool-prowlarr" && npx tsdown 2>&1 | grep -E "Build complete|ERROR" | tail -n 5
-cd "$STACK/dsh-tool-download" && npx tsdown 2>&1 | grep -E "Build complete|ERROR" | tail -n 5
+cd "$STACK/../dsh-arrr/dsh-tool-download" && npx tsdown 2>&1 | grep -E "Build complete|ERROR" | tail -n 5
 cd "$STACK" && npx vitest run 2>&1 | grep -E "Test Files|Tests"
 
 echo ""

@@ -54,8 +54,8 @@ jobs:
       - name: Build sibling dsh-arrr
         run: |
           set -euo pipefail
-          # dsh-tool-download depends on dsh-tool-prowlarr via
-          # file:../../dsh-arrr/...; its lib/ must exist before stack install.
+          # Sibling packages (dsh-tool-prowlarr/-gazelle/-download) build here;
+          # their lib/ must exist before stack install.
           cd ../dsh-arrr && pnpm install --no-frozen-lockfile --ignore-scripts && pnpm -r run build
 
       - name: Install
