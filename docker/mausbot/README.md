@@ -111,4 +111,4 @@ For phone/other-device pairing, publish `8799` on the host LAN interface and set
 - **Testnet defaults**: Sepolia, Base Sepolia, Filecoin Calibration, Arkiv Rabdi. Deposit only testnet funds or amounts you can afford to lose.
 - **Persistent state**: everything lives in the `/data` volume (wallets, `dsh` profile/sessions, OpenMausBot chats/settings, Prowlarr indexers, downloads, logs). Existing `havencto/dsh-haven-web3-agent:latest` volumes upgrade in place.
 
-Source & full documentation: [Haven-hvn/deepseek-harness-web3-agent-stack](https://github.com/Haven-hvn/deepseek-harness-web3-agent-stack).
+Source & full documentation: [Haven-hvn/openfilebot](https://github.com/Haven-hvn/openfilebot).

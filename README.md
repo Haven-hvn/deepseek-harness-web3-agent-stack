@@ -1,26 +1,29 @@
-# dsh-web3
+# openfilebot
 
-## Quickstart
+**OpenFileBot** is a sovereign web3 agent built on the DeepSeek Harness: an XMTP-reachable agent with wallet custody, treasury survival policy, Synapse storage pinning, and media acquisition — every capability a standalone plugin, composed at the seam.
 
-One-shot get-started (builds latest `02ca906` stack, tests, starts `xmtp-prod`, spits QR + wallet):
+> Repo: [Haven-hvn/openfilebot](https://github.com/Haven-hvn/openfilebot) · Sibling media-discovery plugins: [Haven-hvn/dsh-arrr](https://github.com/Haven-hvn/dsh-arrr) (`dsh-tool-gazelle`, `dsh-tool-prowlarr`)
 
-```sh
-bash quickstart.sh
-# or: MUSE_SPARK_API_KEY=<your-key> bash quickstart.sh
-```
-
-Spits `Invite URL: https://popup.convos.org/v2?i=...` + ANSI QR (`qrencode -t ANSIUTF8`) and wallet `0xa85dD3FbD8C2c831Ef156036F14638CcFf03b44e` (dynamic `wallet_info`→`ctx.wallet.address`). Also available: `./show-convos-qr.sh` / `./show-xmtp-qr.sh` for QR-only.
-
-
-Reimplementation of the sovereign web3 agent harness using DeepSeek harness as core, where everything is a plug-in. Replaces https://github.com/Haven-hvn/haven-core and https://github.com/Haven-hvn/haven-adapters
+Reimplementation of the sovereign web3 agent harness using DeepSeek Harness as core, where everything is a plug-in. Replaces https://github.com/Haven-hvn/haven-core and https://github.com/Haven-hvn/haven-adapters.
 
 There is deliberately **no aggregate bundle**: people may want one capability
 and not another, so each package ships its own `dsh.bundle.patch` →
 `cordis.patch.yml` inserting only its own rows, and installs independently:
 
 ```sh
-dsh plugin --profile <name> add /path/to/dsh-haven/<package>
+dsh plugin --profile <name> add /path/to/openfilebot/<package>
 ```
+
+## Quickstart
+
+One-shot get-started (builds the stack, tests, starts `xmtp-prod`, spits QR + wallet):
+
+```sh
+bash quickstart.sh
+# or: MUSE_SPARK_API_KEY=<your-key> bash quickstart.sh
+```
+
+Spits `Invite URL: https://popup.convos.org/v2?i=...` + ANSI QR (`qrencode -t ANSIUTF8`) and wallet address (dynamic `wallet_info`→`ctx.wallet.address`). Also available: `./show-convos-qr.sh` / `./show-xmtp-qr.sh` for QR-only.
 
 ## The packages
 
@@ -34,8 +37,8 @@ dsh plugin --profile <name> add /path/to/dsh-haven/<package>
 | [`dsh-storage-synapse`](./dsh-storage-synapse) | `SynapseStorageAdapter` + `StorageBackend` pinning | `ctx.synapse` + `synapse_pin` / `synapse_pin_status` agent tools; every node request wallet-signed per operation |
 | [`dsh-wallet-tools`](./dsh-wallet-tools) | wallet address/balance exposure (replaces hard-coded persona) | `wallet_info` tool via `ctx.tools` + `ctx.wallet.address()` live (no hard-coded `0x...`) |
 | [`dsh-persona`](./dsh-persona) | Haven persona / system instructions | `agent/request` composition; generic instruction to call `wallet_info` when address/balance/funding asked |
-| [`dsh-tool-prowlarr`](../dsh-arrr/dsh-tool-prowlarr) | Moved to sibling `dsh-arrr` repo | See `../dsh-arrr/dsh-tool-prowlarr` |
-| [`dsh-tool-gazelle`](../dsh-arrr/dsh-tool-gazelle) | Moved to sibling `dsh-arrr` repo | See `../dsh-arrr/dsh-tool-gazelle` |
+| [`dsh-tool-prowlarr`](https://github.com/Haven-hvn/dsh-arrr/tree/main/dsh-tool-prowlarr) | Prowlarr indexer search bridge (in sibling `dsh-arrr` repo) | `prowlarr_indexers` / `prowlarr_search` read-only tools via `ctx.tools` |
+| [`dsh-tool-gazelle`](https://github.com/Haven-hvn/dsh-arrr/tree/main/dsh-tool-gazelle) | Gazelle music ontology & SQLite graph (in sibling `dsh-arrr` repo) | single `gazelle_music` tool via `ctx.tools` |
 | [`dsh-tool-acquisition`](./dsh-tool-acquisition) | Download/acquisition arm (Haven `acquisition/` port, torrent clients outsourced) | `acquire_submit` / `acquire_status` tools via `ctx.tools`; qBittorrent → Transmission failover, no wallet seam |
 
 ## Composition
@@ -56,11 +59,11 @@ A typical full install:
 
 ```sh
 dsh plugin --profile <name> add \
-  /path/to/dsh-haven/dsh-wallet \
-  /path/to/dsh-haven/dsh-wallet-ethereum \
-  /path/to/dsh-haven/dsh-treasury \
-  /path/to/dsh-haven/dsh-channel-xmtp \
-  /path/to/dsh-haven/dsh-storage-synapse \
+  /path/to/openfilebot/dsh-wallet \
+  /path/to/openfilebot/dsh-wallet-ethereum \
+  /path/to/openfilebot/dsh-treasury \
+  /path/to/openfilebot/dsh-channel-xmtp \
+  /path/to/openfilebot/dsh-storage-synapse \
   @open-wallet-standard/core @xmtp/node-sdk
 ```
 
@@ -126,8 +129,9 @@ requests signatures* — maps to one dsh pattern used everywhere here:
 ## Development
 
 ```sh
-pnpm install       # workspace of five packages
-pnpm vitest        # specs live in <package>/tests/**
+pnpm install       # workspace install (sibling ../dsh-arrr and ../haven-aol needed for file: deps)
+pnpm run build     # tsdown → lib/ per package
+pnpm test          # vitest; specs live in <package>/tests/**
 ```
 
 Each package builds self-contained via `prepare` (tsdown → `lib/`), so git or
