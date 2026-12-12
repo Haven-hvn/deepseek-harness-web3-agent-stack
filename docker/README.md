@@ -20,20 +20,20 @@ every boot starts the supervisor tree and prints a Convos invite QR.
 
 ```sh
 podman build -f docker/Dockerfile -t dsh-haven-web3-agent:latest .
-podman run -d --name agent \
+podman run -d --name openfilebot \
   -v agent-data:/data \
   -e ACCEPT_HOT_WALLET_RISK=yes \
   -e MODEL_BASE_URL=https://your-openai-compatible-endpoint/v1 \
   -e MODEL_ID=your-model-id \
   -e MODEL_API_KEY=your-key \
   dsh-haven-web3-agent:latest
-podman logs -f agent   # instantiation summary, then services, then the QR
+podman logs -f openfilebot   # instantiation summary, then services, then the QR
 ```
 
 Publish the dashboard only:
 
 ```sh
-podman run -d --name agent -p 8787:8787 ...
+podman run -d --name openfilebot -p 8787:8787 ...
 ```
 
 `http://127.0.0.1:8787` is the redacted snapshot. Prowlarr, qBittorrent, and
@@ -146,7 +146,7 @@ owner; works cleanly on `wslc`, plain `docker run`, or `podman run`).
 ### Run (single command)
 
 ```sh
-docker run -d --name haven-mausbot \
+docker run -d --name openfilebot \
   --shm-size=512m \
   -p 8799:8799 \
   -p 8787:8787 \
@@ -157,7 +157,7 @@ docker run -d --name haven-mausbot \
   -e MODEL_API_KEY=your-key \
   havencto/dsh-haven-mausbot:latest
 
-docker logs -f haven-mausbot   # prints wallet addresses and OpenMausBot pairing link
+docker logs -f openfilebot   # prints wallet addresses and OpenMausBot pairing link
 ```
 
 Or build locally:
@@ -168,7 +168,7 @@ docker build -f docker/Dockerfile.mausbot -t dsh-haven-mausbot:latest .
 
 - **OpenMausBot GUI**: open the one-time sign-in link printed in container logs
   (`http://localhost:8799/pair#code=...`), or mint a fresh code any time with
-  `docker exec haven-mausbot openmausbot pair`.
+  `docker exec openfilebot openmausbot pair`.
 - **Observatory dashboard**: `http://127.0.0.1:8787`.
 - **Internal services** (stay container-local, do not `-p` them): Prowlarr
   (`:9696`) and qBittorrent (`:8080`).

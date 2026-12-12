@@ -9,7 +9,7 @@ Designed for single-container runtimes with **no `docker compose` required** (`w
 ## Quickstart (single command)
 
 ```sh
-docker run -d --name haven-mausbot \
+docker run -d --name openfilebot \
   --shm-size=512m \
   -p 0.0.0.0:8799:8799 \
   -p 0.0.0.0:8787:8787 \
@@ -21,7 +21,7 @@ docker run -d --name haven-mausbot \
   -e OMB_PUBLIC_URL=http://192.168.1.50:8799 \
   havencto/dsh-haven-mausbot:latest
 
-docker logs -f haven-mausbot
+docker logs -f openfilebot
 ```
 
 `-p 8799:8799` publishes on **all host interfaces** (`0.0.0.0`), so a phone on the same network can reach the GUI at `http://<host-lan-ip>:8799`. `OMB_PUBLIC_URL` must be that same address — without it, OpenMausBot considers itself reachable from this machine only and prints a code with **no phone link or QR**.
@@ -33,9 +33,9 @@ On first boot the logs print:
 Mint a fresh pairing code any time (single use, ten minutes):
 
 ```sh
-docker exec haven-mausbot openmausbot pair
+docker exec openfilebot openmausbot pair
 # If the container was started without OMB_PUBLIC_URL, pass it here:
-docker exec haven-mausbot openmausbot pair --public-url http://192.168.1.50:8799
+docker exec openfilebot openmausbot pair --public-url http://192.168.1.50:8799
 ```
 
 The phone app error **"Couldn't reach your computer"** means it cannot connect to the address in the pairing link/QR — almost always a loopback-only publish (`127.0.0.1:8799:8799`) or a missing/stale `OMB_PUBLIC_URL`.
@@ -72,7 +72,7 @@ The phone app error **"Couldn't reach your computer"** means it cannot connect t
 Example (wslc):
 
 ```sh
-wslc run -d --name haven-mausbot \
+wslc run -d --name openfilebot \
   -p 0.0.0.0:8799:8799 -p 0.0.0.0:8787:8787 -v haven-data:/data \
   -e ACCEPT_HOT_WALLET_RISK=yes \
   -e MODEL_BASE_URL=http://host.wslc.internal:1234/v1 \
