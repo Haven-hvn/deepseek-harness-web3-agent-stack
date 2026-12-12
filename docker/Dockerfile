@@ -81,24 +81,24 @@ COPY dsh-erc8004/ /opt/stack/dsh-erc8004/
 COPY dsh-bankr-launch/ /opt/stack/dsh-bankr-launch/
 COPY dsh-haven-aol/ /opt/stack/dsh-haven-aol/
 COPY dsh-persona/ /opt/stack/dsh-persona/
-# dsh-tool-prowlarr / dsh-tool-gazelle / dsh-tool-download live in the sibling dsh-arrr repo;
-# clone it in-image (like haven-aol below) rather than COPY from ../dsh-arrr,
-# which is outside this build context. Point DSH_ARRR_REPO at dsh-arrr's
-# remote (or a local path mirror) and DSH_ARRR_REF at the desired ref.
-# Clone lands at /opt/dsh-arrr and is kept: the copies under /opt/stack
-# resolve file:../dsh-arrr/... only via the workspace install below; the
+# dsh-tool-prowlarr / dsh-tool-gazelle / dsh-tool-download live in the sibling dsh-arr repo;
+# clone it in-image (like haven-aol below) rather than COPY from ../dsh-arr,
+# which is outside this build context. Point DSH_ARR_REPO at dsh-arr's
+# remote (or a local path mirror) and DSH_ARR_REF at the desired ref.
+# Clone lands at /opt/dsh-arr and is kept: the copies under /opt/stack
+# resolve file:../dsh-arr/... only via the workspace install below; the
 # in-clone build resolves dsh-tool-download's file:../dsh-tool-prowlarr.
-ARG DSH_ARRR_REPO=https://github.com/Haven-hvn/dsh-arrr.git
-ARG DSH_ARRR_REF=main
+ARG DSH_ARR_REPO=https://github.com/Haven-hvn/dsh-arr.git
+ARG DSH_ARR_REF=main
 # Pre-build the clone (dsh-tool-download snapshots dsh-tool-prowlarr's lib/
 # via its file: dep), then copy all three sibling packages into /opt/stack
 # and join them to the stack workspace so pnpm installs their peers.
-RUN git clone -q --depth 1 --branch "$DSH_ARRR_REF" "$DSH_ARRR_REPO" /opt/dsh-arrr \
-    && cd /opt/dsh-arrr && pnpm install --no-frozen-lockfile --ignore-scripts \
+RUN git clone -q --depth 1 --branch "$DSH_ARR_REF" "$DSH_ARR_REPO" /opt/dsh-arr \
+    && cd /opt/dsh-arr && pnpm install --no-frozen-lockfile --ignore-scripts \
     && pnpm -r --workspace-concurrency=1 run build \
-    && cp -a /opt/dsh-arrr/dsh-tool-prowlarr /opt/stack/dsh-tool-prowlarr \
-    && cp -a /opt/dsh-arrr/dsh-tool-gazelle /opt/stack/dsh-tool-gazelle \
-    && cp -a /opt/dsh-arrr/dsh-tool-download /opt/stack/dsh-tool-download \
+    && cp -a /opt/dsh-arr/dsh-tool-prowlarr /opt/stack/dsh-tool-prowlarr \
+    && cp -a /opt/dsh-arr/dsh-tool-gazelle /opt/stack/dsh-tool-gazelle \
+    && cp -a /opt/dsh-arr/dsh-tool-download /opt/stack/dsh-tool-download \
     && rm -rf /opt/stack/dsh-tool-prowlarr/node_modules /opt/stack/dsh-tool-gazelle/node_modules /opt/stack/dsh-tool-download/node_modules
 RUN sed -i '/^  - dsh-goal-autonomy$/a\  - dsh-tool-prowlarr\n  - dsh-tool-gazelle\n  - dsh-tool-download' /opt/stack/pnpm-workspace.yaml \
     && grep -A2 'dsh-goal-autonomy' /opt/stack/pnpm-workspace.yaml

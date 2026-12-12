@@ -54,7 +54,7 @@ dsh plugin --profile herald add \
   "$STACK/dsh-wallet-tools" "$STACK/dsh-treasury" "$STACK/dsh-channel-xmtp" \
   "$STACK/dsh-storage-synapse" "$STACK/dsh-arkiv" "$STACK/dsh-erc8004" \
   "$STACK/dsh-bankr-launch" "$STACK/dsh-haven-aol" "$STACK/dsh-persona" \
-  "$STACK/../dsh-arrr/dsh-tool-prowlarr" "$STACK/../dsh-arrr/dsh-tool-download" \
+  "$STACK/../dsh-arr/dsh-tool-prowlarr" "$STACK/../dsh-arr/dsh-tool-download" \
   "$STACK/dsh-observatory" "$STACK/dsh-agent-herald" "$STACK/dsh-goal-autonomy"
 dsh plugin --profile herald add @xmtp/node-sdk
 pip3 install 'mutagen==1.48.1' # ID3 chapters for merged MP3s (process.md §1 step 2)

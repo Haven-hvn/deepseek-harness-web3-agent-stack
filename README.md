@@ -2,7 +2,7 @@
 
 **OpenFileBot** is a sovereign web3 agent built on the DeepSeek Harness: an XMTP-reachable agent with wallet custody, treasury survival policy, Synapse storage pinning, and media acquisition — every capability a standalone plugin, composed at the seam.
 
-> Repo: [Haven-hvn/openfilebot](https://github.com/Haven-hvn/openfilebot) · Sibling media-discovery plugins: [Haven-hvn/dsh-arrr](https://github.com/Haven-hvn/dsh-arrr) (`dsh-tool-gazelle`, `dsh-tool-prowlarr`)
+> Repo: [Haven-hvn/openfilebot](https://github.com/Haven-hvn/openfilebot) · Sibling media-discovery plugins: [Haven-hvn/dsh-arr](https://github.com/Haven-hvn/dsh-arr) (`dsh-tool-gazelle`, `dsh-tool-prowlarr`)
 
 Reimplementation of the sovereign web3 agent harness using DeepSeek Harness as core, where everything is a plug-in. Replaces https://github.com/Haven-hvn/haven-core and https://github.com/Haven-hvn/haven-adapters.
 
@@ -37,9 +37,9 @@ Spits `Invite URL: https://popup.convos.org/v2?i=...` + ANSI QR (`qrencode -t AN
 | [`dsh-storage-synapse`](./dsh-storage-synapse) | `SynapseStorageAdapter` + `StorageBackend` pinning | `ctx.synapse` + `synapse_pin` / `synapse_pin_status` agent tools; every node request wallet-signed per operation |
 | [`dsh-wallet-tools`](./dsh-wallet-tools) | wallet address/balance exposure (replaces hard-coded persona) | `wallet_info` tool via `ctx.tools` + `ctx.wallet.address()` live (no hard-coded `0x...`) |
 | [`dsh-persona`](./dsh-persona) | Haven persona / system instructions | `agent/request` composition; generic instruction to call `wallet_info` when address/balance/funding asked |
-| [`dsh-tool-prowlarr`](https://github.com/Haven-hvn/dsh-arrr/tree/main/dsh-tool-prowlarr) | Prowlarr indexer search bridge (in sibling `dsh-arrr` repo) | `prowlarr_indexers` / `prowlarr_search` read-only tools via `ctx.tools` |
-| [`dsh-tool-gazelle`](https://github.com/Haven-hvn/dsh-arrr/tree/main/dsh-tool-gazelle) | Gazelle music ontology & SQLite graph (in sibling `dsh-arrr` repo) | single `gazelle_music` tool via `ctx.tools` |
-| `dsh-tool-download` (sibling [`dsh-arrr`](https://github.com/Haven-hvn/dsh-arrr) repo) | Download arm (Haven `acquisition/` port, torrent clients outsourced) | `download_file` / `download_status` tools via `ctx.tools`; qBittorrent → Transmission failover, no wallet seam |
+| [`dsh-tool-prowlarr`](https://github.com/Haven-hvn/dsh-arr/tree/main/dsh-tool-prowlarr) | Prowlarr indexer search bridge (in sibling `dsh-arr` repo) | `prowlarr_indexers` / `prowlarr_search` read-only tools via `ctx.tools` |
+| [`dsh-tool-gazelle`](https://github.com/Haven-hvn/dsh-arr/tree/main/dsh-tool-gazelle) | Gazelle music ontology & SQLite graph (in sibling `dsh-arr` repo) | single `gazelle_music` tool via `ctx.tools` |
+| `dsh-tool-download` (sibling [`dsh-arr`](https://github.com/Haven-hvn/dsh-arr) repo) | Download arm (Haven `acquisition/` port, torrent clients outsourced) | `download_file` / `download_status` tools via `ctx.tools`; qBittorrent → Transmission failover, no wallet seam |
 
 ## Composition
 
@@ -129,7 +129,7 @@ requests signatures* — maps to one dsh pattern used everywhere here:
 ## Development
 
 ```sh
-pnpm install       # workspace install (sibling ../dsh-arrr and ../haven-aol needed for file: deps)
+pnpm install       # workspace install (sibling ../dsh-arr and ../haven-aol needed for file: deps)
 pnpm run build     # tsdown → lib/ per package
 pnpm test          # vitest; specs live in <package>/tests/**
 ```

@@ -12,7 +12,7 @@
     provider first and construct data with `(log, this)`.
   - `dsh-agent-loop` no longer accepts `agents` config; harnesses mount it
     with no config. No runtime source used the removed APIs.
-  - Sibling `dsh-arrr` upgraded in step (same pins).
+  - Sibling `dsh-arr` upgraded in step (same pins).
 
 ## Unreleased — 2026-12-09
 
