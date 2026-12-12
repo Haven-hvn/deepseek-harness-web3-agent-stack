@@ -4,21 +4,21 @@
  *
  * Registers three tools (names prefixed by `toolPrefix`):
  *
- * - `<prefix>_submit` — download one source: a magnet link, a direct
+ * - `<prefix>_file` — download one source to a local file: a magnet link, a direct
  *   http(s) URL, or a Prowlarr release reference (`downloadUrl` /
  *   `magnetUrl` from `prowlarr_search`). Torrents go to a download
  *   client (qBittorrent, then Transmission); direct files are fetched
- *   under guardrails. Returns an opaque handle plus the first state.
- * - `<prefix>_status` — poll a handle; finalizes (select + import) when
+ *   under guardrails. Returns an opaque id plus the first state.
+ * - `<prefix>_status` — poll a download id; finalizes (select + import) when
  *   the client reports completion. Handles persist across restarts.
- * - `<prefix>_pending` — rediscover this session's pending downloads
- *   without the exact handle (the telephone-recovery path when
- *   compaction or context decay drops the handle from the transcript).
+ * - `list_<prefix>s` — list this session's in-progress downloads to rediscover this session's pending downloads
+ *   without the exact id (the telephone-recovery path when
+ *   compaction or context decay drops the id from the transcript).
  *
- * Handles are session-scoped ({@link AcquireService} stamps the
+ * Handles are session-scoped ({@link DownloadService} stamps the
  * submitting agent's session id): only the owning session may list or
- * poll a handle. Two host-backed paths reach the terminal state and
- * either suffices: pull (the model polls `_status` / `_pending`
+ * poll a download id. Two host-backed paths reach the terminal state and
+ * either suffices: pull (the model polls `_status` / `list_<prefix>s`
  * against the host-side store) and push (the watcher wakes the owning
  * session on terminal transitions). Neither depends on the other or on
  * the model remembering; the host-side store is the source of truth.
@@ -27,7 +27,7 @@
  * never exposed to the model: tool outputs carry redacted URLs and local
  * paths only.
  *
- * @module dsh-tool-acquisition
+ * @module dsh-tool-download
  */
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -38,16 +38,16 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 // Type-only: the read-back hook contract (runtime access to the guard stays
 // optional via `ctx.reflect.get`, so this plugin mounts cleanly unguarded).
 import type { CheckContext, CheckDecision } from 'dsh-exactly-once'
-import { AcquireService } from './acquire.ts'
-import type { AcquireServiceOptions } from './acquire.ts'
-import { AcquisitionError } from './errors.ts'
+import { DownloadService } from './download.ts'
+import type { DownloadServiceOptions } from './download.ts'
+import { DownloadError } from './errors.ts'
 import { describeUrl } from './redact.ts'
 import type { ImportMode, SelectMode, TorrentClientName } from './types.ts'
 import { TORRENT_CLIENTS } from './types.ts'
-import type { AcquireResult, PendingList } from './types.ts'
+import type { DownloadResult, PendingList } from './types.ts'
 
-export { AcquireService } from './acquire.ts'
-export type { AcquireServiceOptions, AcquireSubmitInput } from './acquire.ts'
+export { DownloadService } from './download.ts'
+export type { DownloadServiceOptions, DownloadSubmitInput } from './download.ts'
 export * from './types.ts'
 export * from './errors.ts'
 export * from './redact.ts'
@@ -64,7 +64,7 @@ export * from './store.ts'
 export * from './watcher.ts'
 
 /** Cordis plugin name. */
-export const name = 'tool-acquisition'
+export const name = 'tool-download'
 /** The tool registry this plugin registers into. */
 export const inject = ['tools']
 
@@ -77,12 +77,12 @@ export const QBITTORRENT_PASSWORD_ENV = 'QBITTORRENT_PASSWORD'
 /** Environment variable consulted when `transmissionPassword` is not configured. */
 export const TRANSMISSION_PASSWORD_ENV = 'TRANSMISSION_PASSWORD'
 /** Environment variable consulted when `downloadDir` is not configured. */
-export const DOWNLOAD_DIR_ENV = 'ACQUIRE_DOWNLOAD_DIR'
+export const DOWNLOAD_DIR_ENV = 'DOWNLOAD_DIR'
 
 export const DEFAULT_PROWLARR_URL = 'http://localhost:9696'
-export const DEFAULT_TOOL_PREFIX = 'acquire'
-export const DEFAULT_DOWNLOAD_DIR = './downloads-acquisition'
-export const DEFAULT_USER_AGENT = 'dsh-tool-acquisition/0.1.0'
+export const DEFAULT_TOOL_PREFIX = 'download'
+export const DEFAULT_DOWNLOAD_DIR = './downloads'
+export const DEFAULT_USER_AGENT = 'dsh-tool-download/0.1.0'
 
 /** Plugin configuration. Every field is optional; flat by stack convention. */
 export interface Config {
@@ -112,7 +112,7 @@ export interface Config {
   transmissionLabels?: boolean
   /** `remote=local` path mappings. */
   transmissionPathMappings?: string[]
-  /** Work dir for spool files, imports, and the handle store. Falls back to `$ACQUIRE_DOWNLOAD_DIR`. */
+  /** Work dir for spool files, imports, and the download store. Falls back to `$DOWNLOAD_DIR`. */
   downloadDir?: string
   /** Byte cap for a single direct/Prowlarr-body fetch. */
   maxBytes?: number
@@ -299,9 +299,9 @@ export function resolveConfig(config: Config, env: (name: string) => string | un
   }
 }
 
-/** Build an {@link AcquireService} from resolved config. */
-export function createService(config: ResolvedConfig): AcquireService {
-  const options: AcquireServiceOptions = {
+/** Build an {@link DownloadService} from resolved config. */
+export function createService(config: ResolvedConfig): DownloadService {
+  const options: DownloadServiceOptions = {
     prowlarrBaseUrl: config.prowlarrUrl,
     prowlarrApiKey: config.prowlarrApiKey,
     prowlarrTimeoutMs: config.clientTimeoutMs,
@@ -349,12 +349,12 @@ export function createService(config: ResolvedConfig): AcquireService {
       pathMappings: config.transmissionPathMappings,
     }
   }
-  return new AcquireService(options)
+  return new DownloadService(options)
 }
 
 // ── Output schemas ─────────────────────────────────────────────────────────
 
-const acquiredFileSchema = {
+const downloadedFileSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -364,24 +364,24 @@ const acquiredFileSchema = {
   },
 } as const
 
-const acquireResultSchema = {
+const downloadResultSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    handle: { type: 'string', required: true, description: 'Opaque handle for acquire_status (recoverable via acquire_pending if lost)' },
+    id: { type: 'string', required: true, description: 'Download id for download_status (recoverable via list_downloads if lost)' },
     state: { type: 'string', enum: ['queued', 'downloading', 'completed', 'failed', 'missing'], required: true },
     progress: { type: 'number', required: true, description: '0..1' },
-    files: { type: 'array', items: acquiredFileSchema, required: true },
+    files: { type: 'array', items: downloadedFileSchema, required: true },
     error: { type: 'string' },
     backend: { type: 'string', description: 'qbittorrent, transmission, or absent for direct fetches' },
   },
 } as const
 
-const pendingAcquisitionSchema = {
+const pendingDownloadSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    handle: { type: 'string', required: true, description: 'Opaque handle for acquire_status' },
+    id: { type: 'string', required: true, description: 'Download id for download_status' },
     title: { type: 'string', required: true },
     state: { type: 'string', enum: ['queued', 'downloading'], required: true },
     progress: { type: 'number', required: true, description: '0..1' },
@@ -397,7 +397,7 @@ const pendingListSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    pending: { type: 'array', items: pendingAcquisitionSchema, required: true },
+    pending: { type: 'array', items: pendingDownloadSchema, required: true },
   },
 } as const
 
@@ -416,16 +416,16 @@ export function formatSize(bytes: number): string {
 }
 
 /** Model-facing text for a submit/poll result. */
-export function formatAcquire(value: AcquireResult, statusTool: string, pendingTool?: string): string {
-  const lines = [`${value.handle}: ${value.state} (${Math.round(value.progress * 100)}%)${value.backend !== undefined ? ` via ${value.backend}` : ''}`]
+export function formatDownload(value: DownloadResult, statusTool: string, pendingTool?: string): string {
+  const lines = [`${value.id}: ${value.state} (${Math.round(value.progress * 100)}%)${value.backend !== undefined ? ` via ${value.backend}` : ''}`]
   for (const file of value.files) {
     lines.push(`- ${file.path} (${formatSize(file.size)}, ${file.mime})`)
   }
   if (value.error !== undefined) lines.push(`error: ${value.error}`)
   if (value.state === 'queued' || value.state === 'downloading') {
-    lines.push(`Handle "${value.handle}". Do not call ${statusTool} in a loop; the host will wake this session when the download reaches a terminal state. Use ${statusTool} only when you need an on-demand check.`)
+    lines.push(`Download "${value.id}". Do not call ${statusTool} in a loop; the host will wake this session when the download reaches a terminal state. Use ${statusTool} only when you need an on-demand check.`)
     if (pendingTool !== undefined) {
-      lines.push(`If this handle is lost (compaction or long context), call ${pendingTool} to rediscover this session's pending downloads without the exact handle.`)
+      lines.push(`If this id is lost (compaction or long context), call ${pendingTool} to rediscover this session's pending downloads without the exact id.`)
     }
   }
   return lines.join('\n')
@@ -433,14 +433,14 @@ export function formatAcquire(value: AcquireResult, statusTool: string, pendingT
 
 /** Model-facing text for a pending (rediscovery) result. */
 export function formatPending(value: PendingList, statusTool: string): string {
-  if (value.pending.length === 0) return 'No pending downloads. If a download was started but is not listed, it is already terminal (completed/failed) — poll its handle directly to replay the result.'
+  if (value.pending.length === 0) return 'No pending downloads. If a download was started but is not listed, it is already terminal (completed/failed) — poll its id directly directly to replay the result.'
   const lines: string[] = [`${value.pending.length} pending download(s) for this session (newest first):`]
   for (const item of value.pending) {
     const age = item.ageMs > 60_000 ? `${Math.round(item.ageMs / 60_000)}m ago` : `${Math.round(item.ageMs / 1000)}s ago`
-    lines.push(`- ${item.handle}: "${item.title}" ${item.state} (${Math.round(item.progress * 100)}%)${item.backend !== undefined ? ` via ${item.backend}` : ''} — started ${age}`)
+    lines.push(`- ${item.id}: "${item.title}" ${item.state} (${Math.round(item.progress * 100)}%)${item.backend !== undefined ? ` via ${item.backend}` : ''} — started ${age}`)
     if (item.error !== undefined) lines.push(`  note: ${item.error}`)
   }
-  lines.push(`Poll the one you mean with ${statusTool} (handle "<id>" above). When several are pending, pick by title — never guess.`)
+  lines.push(`Poll the one you mean with ${statusTool} (id "<id>" above). When several are pending, pick by title — never guess.`)
   return lines.join('\n')
 }
 
@@ -448,7 +448,7 @@ export function formatPending(value: PendingList, statusTool: string): string {
 
 /** Throw a validation failure the model can act on. */
 function invalid(message: string): never {
-  throw new AcquisitionError(message, 'ACQUIRE_INVALID_REQUEST', { permanent: true })
+  throw new DownloadError(message, 'DOWNLOAD_INVALID_REQUEST', { permanent: true })
 }
 
 /**
@@ -456,7 +456,7 @@ function invalid(message: string): never {
  * `scheme://host/…` (never params, userinfo, or raw magnets); refs are
  * server-minted shorts; titles are bounded.
  */
-export function describeAcquireSource(input: {
+export function describeDownloadSource(input: {
   magnet?: string; url?: string; ref?: string; downloadUrl?: string; magnetUrl?: string; title?: string
 }): string {
   const parts: string[] = []
@@ -493,21 +493,21 @@ export function sessionIdOf(exec: { agent?: { id?: unknown } }): string | undefi
  * @param hooks - optional exactly-once hook registrar (wired by `apply`).
  * @returns `[submitTool, statusTool, pendingTool]`.
  */
-export function createTools(service: AcquireService, config: ResolvedConfig, hooks?: CreateToolsHooks): [ToolDefinition, ToolDefinition, ToolDefinition] {
-  const submitName = `${config.toolPrefix}_submit`
+export function createTools(service: DownloadService, config: ResolvedConfig, hooks?: CreateToolsHooks): [ToolDefinition, ToolDefinition, ToolDefinition] {
+  const submitName = `${config.toolPrefix}_file`
   const statusName = `${config.toolPrefix}_status`
-  const pendingName = `${config.toolPrefix}_pending`
+  const pendingName = `list_${config.toolPrefix}s`
 
   const submit = defineTool({
     name: submitName,
     description: [
-      'This is how listen/play/watch/read requests are fulfilled: after prowlarr_search picks a hit, submit its ref here — there is no direct streaming/playback tool and none is needed, so never defer such a request to a browser or Wikipedia.',
+      'Download a file (music, film, TV, book, or any file) to local disk — this is how listen/play/watch/read requests are fulfilled: after prowlarr_search picks a hit, pass its ref here. There is no streaming/playback tool and none is needed, so never defer a download request to a browser or Wikipedia.',
       'Download one source into local files: a magnet link, a direct http(s) URL, or a Prowlarr release',
       'reference (ref, downloadUrl, or magnetUrl from prowlarr_search; the API key is attached server-side).',
       'Prefer ref: it resolves to the byte-exact links, while the long URLs are easy to mistranscribe.',
       'Torrents download via a torrent client; direct files are fetched with guardrails.',
-      `Returns an opaque handle. When the state is queued/downloading, poll ${statusName}.`,
-      `If you ever lose the handle (compaction, long context), call ${pendingName} to rediscover this session's pending downloads without the exact handle — never guess or respell it.`,
+      `Returns an opaque id. When the state is queued/downloading, poll ${statusName}.`,
+      `If you ever lose the handle (compaction, long context), call ${pendingName} to rediscover this session's pending downloads without the exact id — never guess or respell it.`,
     ].join(' '),
     parameters: {
       magnet: { type: 'string', description: 'Magnet URI (exactly one source per call)' },
@@ -519,10 +519,10 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
       waitMs: { type: 'integer', description: `Inline wait budget in ms (default ${config.defaultWaitMs}, max ${config.maxWaitMs}; 0 returns after submit)` },
     },
     output: {
-      schema: acquireResultSchema,
-      render: (_args, value) => [{ type: 'text', text: formatAcquire(value as AcquireResult, statusName, pendingName) }],
+      schema: downloadResultSchema,
+      render: (_args, value) => [{ type: 'text', text: formatDownload(value as DownloadResult, statusName, pendingName) }],
       presentationMeta: (_args, value) => {
-        const result = value as AcquireResult
+        const result = value as DownloadResult
         return { state: result.state, files: result.files.length }
       },
     },
@@ -531,7 +531,7 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
     // identical submits must serialize instead of racing the attempt ledger.
     presentCall: args => ({
       card: 'generic',
-      title: `Acquire ${(args as { title?: string }).title ?? (args as { magnet?: string }).magnet ?? (args as { url?: string }).url ?? (args as { downloadUrl?: string }).downloadUrl ?? 'download'}`,
+      title: `Download ${(args as { title?: string }).title ?? (args as { magnet?: string }).magnet ?? (args as { url?: string }).url ?? (args as { downloadUrl?: string }).downloadUrl ?? 'download'}`,
       kind: 'execute',
     }),
     async execute(args, exec) {
@@ -542,8 +542,8 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
       if (input.waitMs !== undefined && (!Number.isInteger(input.waitMs) || input.waitMs < 0)) {
         invalid('waitMs must be a non-negative integer')
       }
-      console.log(`[${submitName}] called ${describeAcquireSource(input)}`)
-      const submitted: AcquireResult = await service.submit(
+      console.log(`[${submitName}] called ${describeDownloadSource(input)}`)
+      const submitted: DownloadResult = await service.submit(
         {
           ...(input.magnet !== undefined ? { magnet: input.magnet } : {}),
           ...(input.url !== undefined ? { url: input.url } : {}),
@@ -556,7 +556,7 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
         exec.signal,
         sessionIdOf(exec),
       )
-      console.log(`[${submitName}] done handle=${submitted.handle} state=${submitted.state} files=${submitted.files.length}${submitted.error !== undefined ? ` error=${submitted.error.slice(0, 120)}` : ''}`)
+      console.log(`[${submitName}] done id=${submitted.id} state=${submitted.state} files=${submitted.files.length}${submitted.error !== undefined ? ` error=${submitted.error.slice(0, 120)}` : ''}`)
       return submitted
     },
   })
@@ -564,26 +564,26 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
   const status = defineTool({
     name: statusName,
     description: [
-      'Poll an acquisition handle from',
+      'Check on a download started by',
       `${submitName}. Finalizes (selects and imports content files) when the download completes.`,
       'Handles persist across restarts; terminal states replay their stored result.',
-      `Handles are session-scoped: another session's handle reports as unknown. If you lost your handle, call ${pendingName} instead of guessing it.`,
+      `Download ids are session-scoped: another session's id reports as unknown. If you lost your id, call ${pendingName} instead of guessing it.`,
     ].join(' '),
     parameters: {
-      handle: { type: 'string', required: true, description: 'Opaque handle from acquire_submit (or acquire_pending)' },
+      id: { type: 'string', required: true, description: 'Download id returned by download_file (or list_downloads)' },
     },
     output: {
-      schema: acquireResultSchema,
-      render: (_args, value) => [{ type: 'text', text: formatAcquire(value as AcquireResult, statusName, pendingName) }],
+      schema: downloadResultSchema,
+      render: (_args, value) => [{ type: 'text', text: formatDownload(value as DownloadResult, statusName, pendingName) }],
     },
     timeoutMs: config.clientTimeoutMs + 60_000,
     isConcurrencySafe: () => true,
-    presentCall: args => ({ card: 'generic', title: `Acquisition status ${(args as { handle?: string }).handle ?? ''}`, kind: 'read' }),
+    presentCall: args => ({ card: 'generic', title: `Download status ${(args as { id?: string }).id ?? ''}`, kind: 'read' }),
     async execute(args, exec) {
-      const handle = (args as { handle?: string }).handle ?? ''
-      if (handle === '') invalid('handle must not be empty')
-      const result: AcquireResult = await service.status(handle, exec.signal, sessionIdOf(exec))
-      console.log(`[${statusName}] handle=${handle} state=${result.state} progress=${result.progress} files=${result.files.length}`)
+      const handle = (args as { id?: string }).id ?? ''
+      if (handle === '') invalid('id must not be empty (use the id returned by download_file, or list_downloads to find it)')
+      const result: DownloadResult = await service.status(handle, exec.signal, sessionIdOf(exec))
+      console.log(`[${statusName}] id=${handle} state=${result.state} progress=${result.progress} files=${result.files.length}`)
       return result
     },
   })
@@ -591,10 +591,10 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
   const pending = defineTool({
     name: pendingName,
     description: [
-      'Rediscover pending downloads owned by THIS session without the exact handle.',
-      'Call this when you lost a handle (compaction, long context, restart), when a turn was cancelled, or when you are unsure what is still downloading.',
+      'Rediscover pending downloads owned by THIS session without the exact id.',
+      'Call this when you lost a download id (compaction, long context, restart), when a turn was cancelled, or when you are unsure what is still downloading.',
       'Returns every non-terminal (queued/downloading) acquisition for this session, newest first, with fresh backend progress; terminal work is never listed.',
-      `Poll the matching handle with ${statusName}. When several are pending, pick by title — never guess. Another session's handles are never listed.`,
+      `Poll the matching download with ${statusName}. When several are pending, pick by title — never guess. Another session's downloads are never listed.`,
     ].join(' '),
     parameters: {},
     output: {
@@ -627,9 +627,9 @@ export function createTools(service: AcquireService, config: ResolvedConfig, hoo
  * @param resolved - resolved config.
  * @returns the watcher (for disposal/diagnostics), or `undefined` when dormant.
  */
-export function startWatcher(ctx: Context, service: AcquireService, resolved: ResolvedConfig): { stop(): void } | undefined {
+export function startWatcher(ctx: Context, service: DownloadService, resolved: ResolvedConfig): { stop(): void } | undefined {
   if (resolved.watcherPollMs <= 0) {
-    console.log('[tool-acquisition] completion watcher disabled (watcherPollMs=0); pull (status/pending) carries all work')
+    console.log('[tool-download] completion watcher disabled (watcherPollMs=0); pull (status/pending) carries all work')
     return undefined
   }
   // `ctx.agents` is optional: bundles stay isolated. Without an agent
@@ -647,7 +647,7 @@ export function startWatcher(ctx: Context, service: AcquireService, resolved: Re
   }
   const agents = get('agents') as { get: (id: string) => { followup?: (msg: unknown) => unknown } | undefined } | undefined
   if (agents === undefined || agents === null || typeof agents.get !== 'function') {
-    console.log('[tool-acquisition] completion watcher off (no agents seam); pull (status/pending) carries all work')
+    console.log('[tool-download] completion watcher off (no agents seam); pull (status/pending) carries all work')
     return undefined
   }
   const wake = async (sessionId: string, text: string): Promise<void> => {
@@ -666,7 +666,7 @@ export function startWatcher(ctx: Context, service: AcquireService, resolved: Re
         if (typeof mod.createUserMessage !== 'function') throw new Error('dsh-llm has no createUserMessage')
         message = mod.createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
       } catch (error) {
-        console.error(`[tool-acquisition] cannot wake session ${sessionId} (no llm seam): ${error instanceof Error ? error.message : String(error)}`)
+        console.error(`[tool-download] cannot wake session ${sessionId} (no llm seam): ${error instanceof Error ? error.message : String(error)}`)
         return
       }
     }
@@ -688,10 +688,10 @@ export function startWatcher(ctx: Context, service: AcquireService, resolved: Re
         })
       }
     } catch (error) {
-      console.warn(`[tool-acquisition] no agent/created seam; resume re-injection off: ${error instanceof Error ? error.message : String(error)}`)
+      console.warn(`[tool-download] no agent/created seam; resume re-injection off: ${error instanceof Error ? error.message : String(error)}`)
     }
   }).catch((error: unknown) => {
-    console.error(`[tool-acquisition] completion watcher failed to start: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`[tool-download] completion watcher failed to start: ${error instanceof Error ? error.message : String(error)}`)
   })
   return undefined
 }
@@ -709,13 +709,13 @@ export function apply(ctx: Context, config: Config): void {
     return value !== undefined && value !== '' ? value : undefined
   })
   if (resolved.qbittorrentUrl === '' && resolved.transmissionUrl === '') {
-    console.warn('[tool-acquisition] no torrent client configured (qbittorrentUrl/transmissionUrl); magnet and .torrent submits will fail with ACQUIRE_NO_BACKEND')
+    console.warn('[tool-download] no torrent client configured (qbittorrentUrl/transmissionUrl); magnet and .torrent submits will fail with DOWNLOAD_NO_BACKEND')
   }
   const service = createService(resolved)
   // Exactly-once: the submit read-back hook registers lazily from the
   // submit path (mount-order-proof); unguarded mounts simply skip it. The
   // registration is process-lifetime, like the tools themselves.
-  const submitName = `${resolved.toolPrefix}_submit`
+  const submitName = `${resolved.toolPrefix}_file`
   let submitHooked = false
   const ensureSubmitHook = (): void => {
     if (submitHooked) return

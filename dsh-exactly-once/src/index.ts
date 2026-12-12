@@ -42,12 +42,13 @@ export const inject = ['tools', 'sessionProjections']
 
 /**
  * Stack write tools guarded by default. `*_submit` covers the
- * configurable acquisition prefix (`toolPrefix` renames the pair).
+ * configurable download prefix (`toolPrefix` renames the pair; `download_file` is the default).
  */
 export const DEFAULT_WRITES: readonly string[] = [
   'synapse_pin',
   'synapse_fund',
   '*_submit',
+  'download_file',
   'arkiv_create_entity',
   'arkiv_create_entities',
   'arkiv_update_entity',

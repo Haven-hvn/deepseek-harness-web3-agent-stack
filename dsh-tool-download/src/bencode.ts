@@ -4,18 +4,18 @@
  * validate a `.torrent`, compute its v1 info-hash from the raw `info`
  * bytes, list its files, and parse the info-hash out of a magnet link.
  *
- * @module dsh-tool-acquisition/bencode
+ * @module dsh-tool-download/bencode
  */
 
 import { createHash } from 'node:crypto'
-import { AcquisitionError } from './errors.ts'
+import { DownloadError } from './errors.ts'
 
 const MAX_DEPTH = 64
 
 type BencodeValue = number | Uint8Array | BencodeValue[] | Map<string, BencodeValue>
 
 function fail(message: string): never {
-  throw new AcquisitionError(message, 'ACQUIRE_INVALID_TORRENT', { permanent: true })
+  throw new DownloadError(message, 'DOWNLOAD_INVALID_TORRENT', { permanent: true })
 }
 
 function decodeAt(data: Uint8Array, pos: number, depth: number, spans: Map<string, { start: number; end: number }> | undefined): { value: BencodeValue; end: number } {
@@ -74,7 +74,7 @@ export function decode(data: Uint8Array): BencodeValue {
   try {
     return decodeAt(data, 0, 0, undefined).value
   } catch (error: unknown) {
-    if (error instanceof AcquisitionError) throw error
+    if (error instanceof DownloadError) throw error
     fail(`invalid bencoded data: ${String(error)}`)
   }
 }
@@ -113,7 +113,7 @@ function walkV2Tree(tree: Map<string, BencodeValue>, prefix: string[], out: Torr
 
 /**
  * Validate a `.torrent` and extract hash, name, and file list.
- * @throws AcquisitionError (`ACQUIRE_INVALID_TORRENT`) when `data` is not a torrent.
+ * @throws DownloadError (`DOWNLOAD_INVALID_TORRENT`) when `data` is not a torrent.
  */
 export function parseTorrent(data: Uint8Array): TorrentMeta {
   const spans = new Map<string, { start: number; end: number }>()
@@ -121,7 +121,7 @@ export function parseTorrent(data: Uint8Array): TorrentMeta {
   try {
     root = decodeAt(data, 0, 0, spans).value
   } catch (error: unknown) {
-    if (error instanceof AcquisitionError) throw error
+    if (error instanceof DownloadError) throw error
     fail(`invalid bencoded data: ${String(error)}`)
   }
   if (!(root instanceof Map)) fail('not a torrent: top level is not a dictionary')

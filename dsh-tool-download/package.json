@@ -1,5 +1,5 @@
 {
-  "name": "dsh-tool-acquisition",
+  "name": "dsh-tool-download",
   "description": "Download/acquisition tools for DeepSeek Harness: turn Prowlarr releases, magnets, or direct URLs into local files via qBittorrent/Transmission plus guarded HTTP fetch — the missing arm between prowlarr_search and synapse_pin",
   "version": "0.1.0",
   "type": "module",

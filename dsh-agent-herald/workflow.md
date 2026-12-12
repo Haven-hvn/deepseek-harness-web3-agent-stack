@@ -23,8 +23,8 @@ or at a `process.md` §1 blocker.
 
 Local files and acquisition imports both arrive the same
 way: `prowlarr_search` (after
-`prowlarr_indexers`), then `acquire_submit` with the hit's
-`downloadUrl`/`magnetUrl`, then `acquire_status` to completion.
+`prowlarr_indexers`), then `download_file` with the hit's
+`downloadUrl`/`magnetUrl`, then `download_status` to completion.
 A local file handed to you directly starts at stage 1.
 Resubmitting the same source resolves to its existing handle —
 never force a duplicate. Evidence: the acquired file path.

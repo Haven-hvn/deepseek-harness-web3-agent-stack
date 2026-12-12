@@ -20,7 +20,7 @@ describe('live qbittorrent status', () => {
         transmissionUrl: 'http://127.0.0.1:9091',
         prowlarrUrl: 'http://127.0.0.1:9696',
         supervisorSock: '/nonexistent/supervisor.sock',
-        acquireStore: '/nonexistent/acquire.json',
+        downloadStore: '/nonexistent/acquire.json',
       },
       [],
       null,

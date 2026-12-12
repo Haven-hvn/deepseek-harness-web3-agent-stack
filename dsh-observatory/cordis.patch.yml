@@ -10,4 +10,4 @@
         transmissionUrl: http://127.0.0.1:9091
         prowlarrUrl: http://127.0.0.1:9696
         supervisorSock: /data/supervisor.sock
-        acquireStore: /data/downloads/acquire/acquisitions.json
+        downloadStore: /data/downloads/downloads.json

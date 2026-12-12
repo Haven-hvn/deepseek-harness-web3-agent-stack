@@ -6,7 +6,7 @@
  * `copy`, `move`, `inplace` — plus `remote=local` path mappings for
  * clients that see a different filesystem.
  *
- * @module dsh-tool-acquisition/importer
+ * @module dsh-tool-download/importer
  */
 
 import { copyFileSync, existsSync, linkSync, mkdirSync, renameSync, statSync } from 'node:fs'

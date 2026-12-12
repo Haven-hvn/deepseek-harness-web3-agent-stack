@@ -6,22 +6,22 @@
  * store) and this watcher, which scans every session's pending
  * acquisitions, refreshes each from its backend (finalizing completed
  * ones), and wakes the owning session when a download reaches a
- * terminal state — so a turn that forgot its handle, or a turn
+ * terminal state — so a turn that forgot its id, or a turn
  * cancelled by the XMTP stall watchdog, still reaches the terminal
  * state through a fresh host-injected turn. The watcher never lists
  * one session's handles to another: each wake names only the owning
- * session's handle and title.
+ * session's download id and title.
  *
  * The watcher needs the agents seam (`ctx.agents`); without it there is
  * no session to wake and pull alone carries the work. Pull never
  * depends on the watcher.
  *
- * @module dsh-tool-acquisition/watcher
+ * @module dsh-tool-download/watcher
  */
 
-import type { AcquireService } from './acquire.ts'
+import type { DownloadService } from './download.ts'
 import { isTerminalState } from './types.ts'
-import type { AcquireState, StoredAcquisition } from './types.ts'
+import type { DownloadState, StoredDownload } from './types.ts'
 
 /** Wake one owning session with a completion notice. */
 export type WakeAgent = (sessionId: string, text: string) => void | Promise<void>
@@ -45,17 +45,17 @@ export interface PendingWatcherOptions {
 }
 
 /** Model-facing wake text for one terminal transition. */
-export function wakeText(record: StoredAcquisition, result: { handle: string; state: string; files: readonly { path: string }[]; error?: string }): string {
+export function wakeText(record: StoredDownload, result: { id: string; state: string; files: readonly { path: string }[]; error?: string }): string {
   if (result.state === 'completed') {
     const files = result.files.map(file => `- ${file.path}`).join('\n')
     return [
-      `Your background download "${record.title}" (handle ${result.handle}) completed${files ? `:\n${files}` : '.'}`,
+      `Your background download "${record.title}" (id ${result.id}) completed${files ? `:\n${files}` : '.'}`,
       `Files are container-local, not user-accessible until shipped. Run Prepare → Seal → Pin → Catalog → Announce from durable state.`,
     ].join('\n')
   }
   if (result.state === 'failed' || result.state === 'missing') {
     const why = result.error ?? 'download failed'
-    return `Your background download "${record.title}" (handle ${result.handle}) ${result.state}: ${why}. Poll acquire_status with handle "${result.handle}" for details, or re-submit.`
+    return `Your background download "${record.title}" (id ${result.id}) ${result.state}: ${why}. Poll download_status with id "${result.id}" for details, or re-submit.`
   }
   return `Your background download "${record.title}" changed state to ${result.state}.`
 }
@@ -77,7 +77,7 @@ export class PendingWatcher {
   private readonly woken = new Map<string, number>()
 
   constructor(
-    private readonly service: AcquireService,
+    private readonly service: DownloadService,
     private readonly wake: WakeAgent,
     options: PendingWatcherOptions = {},
   ) {
@@ -121,10 +121,10 @@ export class PendingWatcher {
     this.ticking = true
     const wokenNow: string[] = []
     try {
-      const pending = await this.service.listAllPending().catch(() => [] as StoredAcquisition[])
+      const pending = await this.service.listAllPending().catch(() => [] as StoredDownload[])
       for (const record of pending) {
         if (record.ownerSessionId === undefined) continue
-        let result: { handle: string; state: AcquireState; files: readonly { path: string }[]; error?: string }
+        let result: { id: string; state: DownloadState; files: readonly { path: string }[]; error?: string }
         try {
           result = await this.service.status(record.id)
         } catch {
@@ -156,11 +156,11 @@ export class PendingWatcher {
    */
   async wakeRecentTerminals(sessionId: string): Promise<string[]> {
     const now = this.nowFn()
-    const recent = await this.service.recentTerminalForSession(sessionId, this.recentWindowMs, now).catch(() => [] as StoredAcquisition[])
+    const recent = await this.service.recentTerminalForSession(sessionId, this.recentWindowMs, now).catch(() => [] as StoredDownload[])
     const wokenNow: string[] = []
     for (const record of recent) {
       if (this.woken.has(record.id)) continue
-      let result: { handle: string; state: AcquireState; files: readonly { path: string }[]; error?: string }
+      let result: { id: string; state: DownloadState; files: readonly { path: string }[]; error?: string }
       try {
         result = await this.service.status(record.id)
       } catch {

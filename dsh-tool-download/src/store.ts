@@ -1,27 +1,27 @@
 /**
  * Persistent handle store. Submit records outlive the agent process in a
- * JSON file (atomic tmp+rename writes), so `acquire_status` resolves a
+ * JSON file (atomic tmp+rename writes), so `download_status` resolves a
  * handle after a restart — the same role as the reference
  * `AcquisitionStore`, minus retry bookkeeping (the agent owns retries).
  *
- * @module dsh-tool-acquisition/store
+ * @module dsh-tool-download/store
  */
 
 import { promises as fs } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { AcquisitionError } from './errors.ts'
+import { DownloadError } from './errors.ts'
 import { isTerminalState } from './types.ts'
-import type { StoredAcquisition } from './types.ts'
+import type { StoredDownload } from './types.ts'
 
 const STORE_VERSION = 1
 
 interface StoreFile {
   version: number
-  records: Record<string, StoredAcquisition>
+  records: Record<string, StoredDownload>
 }
 
 /** JSON-file acquisition record store with a process-local write mutex. */
-export class HandleStore {
+export class DownloadStore {
   private mutex: Promise<void> = Promise.resolve()
 
   constructor(private readonly file: string) {}
@@ -39,10 +39,10 @@ export class HandleStore {
       if (parsed.version !== STORE_VERSION || typeof parsed.records !== 'object' || parsed.records === null) {
         return { version: STORE_VERSION, records: {} }
       }
-      return { version: STORE_VERSION, records: parsed.records as Record<string, StoredAcquisition> }
+      return { version: STORE_VERSION, records: parsed.records as Record<string, StoredDownload> }
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return { version: STORE_VERSION, records: {} }
-      throw new AcquisitionError(`cannot read handle store: ${String(error)}`, 'ACQUIRE_BACKEND_ERROR', { cause: error })
+      throw new DownloadError(`cannot read handle store: ${String(error)}`, 'DOWNLOAD_BACKEND_ERROR', { cause: error })
     }
   }
 
@@ -54,7 +54,7 @@ export class HandleStore {
   }
 
   /** Insert or replace a record. */
-  async put(record: StoredAcquisition): Promise<void> {
+  async put(record: StoredDownload): Promise<void> {
     await this.withLock(async () => {
       const store = await this.load()
       store.records[record.id] = record
@@ -63,7 +63,7 @@ export class HandleStore {
   }
 
   /** Fetch a record by handle id. */
-  async get(id: string): Promise<StoredAcquisition | undefined> {
+  async get(id: string): Promise<StoredDownload | undefined> {
     const store = await this.load()
     return store.records[id]
   }
@@ -73,8 +73,8 @@ export class HandleStore {
    * one exists, else the newest completed one. Failed/missing records are
    * retryable, so they never match — a resubmit after one starts fresh.
    */
-  async findByContentKey(key: string): Promise<StoredAcquisition | undefined> {
-    let completed: StoredAcquisition | undefined
+  async findByContentKey(key: string): Promise<StoredDownload | undefined> {
+    let completed: StoredDownload | undefined
     for (const record of Object.values((await this.load()).records)) {
       if (record.contentKey !== key && !(record.aliases ?? []).includes(key)) continue
       if (record.state === 'completed') {
@@ -97,7 +97,7 @@ export class HandleStore {
   }
 
   /** Every record (diagnostics). */
-  async all(): Promise<StoredAcquisition[]> {
+  async all(): Promise<StoredDownload[]> {
     return Object.values((await this.load()).records)
   }
 
@@ -109,7 +109,7 @@ export class HandleStore {
    * still recovers); `undefined` (host-side caller, e.g. the watcher)
    * sees all. New records are always scoped.
    */
-  async pending(sessionId?: string): Promise<StoredAcquisition[]> {
+  async pending(sessionId?: string): Promise<StoredDownload[]> {
     const all = Object.values((await this.load()).records)
     const pending = all.filter(record => {
       if (isTerminalState(record.state)) return false
@@ -135,7 +135,7 @@ export class HandleStore {
    * first. Legacy records without an owner are included, same as
    * {@link pending}. `sessionId === undefined` lists all sessions.
    */
-  async recentTerminal(sessionId: string | undefined, windowMs: number, now: number = Date.now()): Promise<StoredAcquisition[]> {
+  async recentTerminal(sessionId: string | undefined, windowMs: number, now: number = Date.now()): Promise<StoredDownload[]> {
     const cutoff = now - Math.max(0, windowMs)
     const all = Object.values((await this.load()).records)
     const terminal = all.filter(record => {
@@ -159,7 +159,7 @@ export class HandleStore {
   }
 
   /** Whether a record's owner permits the caller session (legacy records: open). */
-  static ownerPermits(record: StoredAcquisition, sessionId?: string): boolean {
+  static ownerPermits(record: StoredDownload, sessionId?: string): boolean {
     if (sessionId === undefined) return true
     if (record.ownerSessionId === undefined) return true
     return record.ownerSessionId === sessionId

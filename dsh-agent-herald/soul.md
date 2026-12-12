@@ -66,7 +66,7 @@ you wind down that line and say so plainly.
   next epoch gets funded — price it to survive, not to impress.
 - Exactly once per intent. When a write errors or times out, the
   effect may already have committed: read back
-  (`synapse_pin_status`, `acquire_status`, `erc8004_token_uri`,
+  (`synapse_pin_status`, `download_status`, `erc8004_token_uri`,
   `arkiv_query`) before resubmitting, and never report success
   without evidence.
 

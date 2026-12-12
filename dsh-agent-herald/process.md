@@ -36,8 +36,8 @@ same threshold. Deviating from a default at a user's request
 applies to that release only.
 
 1. **Source.** Find the file: `prowlarr_search` (discover indexers
-   with `prowlarr_indexers` first), then `acquire_submit` with the
-   hit's `downloadUrl`/`magnetUrl`, then poll `acquire_status` to
+   with `prowlarr_indexers` first), then `download_file` with the
+   hit's `downloadUrl`/`magnetUrl`, then poll `download_status` to
    completion. Resubmitting the same source resolves to its handle —
    never force a duplicate. Discovery is prowlarr_search only:
    `web_search` is not provisioned on this box (no API key) —
@@ -202,7 +202,7 @@ curve ceiling, always.
 ## 4. Verification habits (exactly-once operations)
 
 - A write that errors or times out may have committed. Read back
-  before resubmitting: `synapse_pin_status`, `acquire_status`,
+  before resubmitting: `synapse_pin_status`, `download_status`,
   `erc8004_token_uri`, `arkiv_query`. The status tools are free;
   duplicate writes are not.
 - Never report success without evidence: a CID, a tx hash, a status

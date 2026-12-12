@@ -55,7 +55,7 @@ refresh_profile_patch() {
   fi
 }
 
-mkdir -p /data/logs /data/keys /data/downloads/acquire /data/xmtp /data/home /data/haven-aol /data/synapse /data/gazelle
+mkdir -p /data/logs /data/keys /data/downloads /data/xmtp /data/home /data/haven-aol /data/synapse /data/gazelle
 
 # Identity of the image's profile skeleton (dsh CLI version + stack lockfile +
 # skeleton manifest), written by the Dockerfile, and the id last installed

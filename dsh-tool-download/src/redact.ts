@@ -9,7 +9,7 @@
  *   we still need to *use*.
  * - {@link describeUrl} — a secret-free `scheme://host/…` log label.
  *
- * @module dsh-tool-acquisition/redact
+ * @module dsh-tool-download/redact
  */
 
 /** Placeholder substituted for secrets in model-facing text. */

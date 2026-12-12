@@ -5,13 +5,13 @@
  * should be archived, by type, size, and name. Types are sniffed from
  * content, not trusted from extensions.
  *
- * @module dsh-tool-acquisition/selection
+ * @module dsh-tool-download/selection
  */
 
 import { lstatSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { detectMime, mediaKind, mimeFromExtension, mimeMatches, POINTER_KINDS } from './filetype.ts'
-import type { AcquiredFile, SelectMode } from './types.ts'
+import type { DownloadedFile, SelectMode } from './types.ts'
 
 /** Names skipped by default: samples, par2 sets, client temp files. */
 export const DEFAULT_EXCLUDE_PATTERNS: ReadonlyArray<string> = [
@@ -75,8 +75,8 @@ export class SelectionPolicy {
   }
 
   /** Content files under `root` (a file or directory) satisfying the policy. */
-  selectFiles(root: string): AcquiredFile[] {
-    const chosen: AcquiredFile[] = []
+  selectFiles(root: string): DownloadedFile[] {
+    const chosen: DownloadedFile[] = []
     for (const path of iterFiles(root)) {
       const base = path.split('/').pop() ?? path
       if (this.excludedName(base)) continue
@@ -93,7 +93,7 @@ export class SelectionPolicy {
       if (chosen.length >= this.maxFiles) break
     }
     if (this.mode === 'largest' && chosen.length > 0) {
-      let best = chosen[0] as AcquiredFile
+      let best = chosen[0] as DownloadedFile
       for (const file of chosen) {
         if (file.size > best.size) best = file
       }

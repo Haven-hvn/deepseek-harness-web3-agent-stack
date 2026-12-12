@@ -10,7 +10,7 @@ export interface LiveConfig {
   transmissionUrl: string
   prowlarrUrl: string
   supervisorSock: string
-  acquireStore: string
+  downloadStore: string
 }
 
 export async function refreshLive(config: LiveConfig, catalog: CatalogRow[], treasury: TreasuryPill | null, identity: LiveFile['identity'], xmtp: LiveFile['xmtp'], goals: LiveFile['goals'] = [], todos: LiveFile['todos'] = []): Promise<LiveFile> {
@@ -18,7 +18,7 @@ export async function refreshLive(config: LiveConfig, catalog: CatalogRow[], tre
     supervisorStatus(config.supervisorSock),
     qbitDownloads(config.qbittorrentUrl),
     transmissionDownloads(config.transmissionUrl),
-    acquireDownloads(config.acquireStore),
+    downloadRecords(config.downloadStore),
     ping(config.prowlarrUrl, '/ping'),
   ])
   const programs = status.filter(row => row.program !== 'prowlarr')
@@ -113,12 +113,12 @@ async function transmissionDownloads(origin: string): Promise<{ up: boolean; row
   }
 }
 
-async function acquireDownloads(file: string): Promise<DownloadRow[]> {
+async function downloadRecords(file: string): Promise<DownloadRow[]> {
   try {
     const parsed = JSON.parse(await readFile(file, 'utf8')) as { records?: Record<string, Record<string, unknown>> }
     const records = parsed.records ?? {}
     return Object.values(records).map(record => ({
-      client: 'acquire',
+      client: 'download',
       state: String(record['state'] ?? 'unknown'),
       progress: Number(record['progress'] ?? 0) || 0,
     }))

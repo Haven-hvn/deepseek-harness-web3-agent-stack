@@ -184,7 +184,7 @@ sync_dsh_credentials_deepseek() {
   chmod 600 "$creds"
 }
 
-mkdir -p /data/logs /data/keys /data/downloads/acquire /data/downloads/torrents \
+mkdir -p /data/logs /data/keys /data/downloads /data/downloads/torrents \
   /data/home /data/observatory /data/prowlarr /data/gazelle /data/home/.config/qBittorrent \
   /data/haven-aol /data/synapse \
   "$OMB_DATA_DIR" /data/openmausbot-home
@@ -332,7 +332,7 @@ node /opt/agent/seed-openmausbot.mjs "$OMB_DATA_DIR" > /dev/null
 
 # Hand runtime state ownership to `maus` without recursively scanning large
 # completed downloads on every restart.
-chown maus:maus /data /data/downloads /data/downloads/acquire /data/downloads/torrents
+chown maus:maus /data /data/downloads /data/downloads /data/downloads/torrents
 chown -R maus:maus /data/logs /data/keys /data/dsh /data/home \
   /data/observatory /data/prowlarr /data/gazelle /data/haven-aol /data/synapse \
   "$OMB_DATA_DIR" /data/openmausbot-home

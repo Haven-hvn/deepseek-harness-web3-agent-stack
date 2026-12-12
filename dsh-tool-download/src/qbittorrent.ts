@@ -5,11 +5,11 @@
  * by qBittorrent are translated through `pathMappings` for setups where
  * the client sees a different filesystem.
  *
- * @module dsh-tool-acquisition/qbittorrent
+ * @module dsh-tool-download/qbittorrent
  */
 
 import { magnetInfoHash, parseTorrent } from './bencode.ts'
-import { AcquisitionError } from './errors.ts'
+import { DownloadError } from './errors.ts'
 import type { FetchFn } from './fetch.ts'
 import { applyPathMappings } from './importer.ts'
 import { redactText } from './redact.ts'
@@ -46,7 +46,7 @@ export class QBittorrentClient {
   private cookie: string | undefined
 
   constructor(private readonly options: QBittorrentOptions) {
-    if (options.url === '') throw new AcquisitionError('qbittorrentUrl is not configured', 'ACQUIRE_NOT_CONFIGURED', { permanent: true })
+    if (options.url === '') throw new DownloadError('qbittorrentUrl is not configured', 'DOWNLOAD_NOT_CONFIGURED', { permanent: true })
     this.baseUrl = options.url.replace(/\/+$/, '')
     this.password = options.password ?? ''
     this.fetchFn = options.fetchFn ?? fetch
@@ -88,14 +88,14 @@ export class QBittorrentClient {
         signal: signal !== undefined ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs),
       })
     } catch (error: unknown) {
-      throw new AcquisitionError(this.redact(`qBittorrent login failed: ${String(error)}`), 'ACQUIRE_BACKEND_ERROR', { cause: error })
+      throw new DownloadError(this.redact(`qBittorrent login failed: ${String(error)}`), 'DOWNLOAD_BACKEND_ERROR', { cause: error })
     }
     this.setCookies(response)
     if (response.status === 403) {
-      throw new AcquisitionError('qBittorrent refused login (IP banned after failed attempts?)', 'ACQUIRE_BACKEND_AUTH', { permanent: true })
+      throw new DownloadError('qBittorrent refused login (IP banned after failed attempts?)', 'DOWNLOAD_BACKEND_AUTH', { permanent: true })
     }
     if (response.status !== 200 || (await response.text().catch(() => '')).trim() !== 'Ok.') {
-      throw new AcquisitionError('qBittorrent login rejected: check qbittorrentUsername/password', 'ACQUIRE_BACKEND_AUTH', { permanent: true })
+      throw new DownloadError('qBittorrent login rejected: check qbittorrentUsername/password', 'DOWNLOAD_BACKEND_AUTH', { permanent: true })
     }
     this.loggedIn = true
   }
@@ -116,7 +116,7 @@ export class QBittorrentClient {
           signal: signal !== undefined ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs),
         })
       } catch (error: unknown) {
-        throw new AcquisitionError(this.redact(`qBittorrent request ${path} failed: ${String(error)}`), 'ACQUIRE_BACKEND_ERROR', { cause: error })
+        throw new DownloadError(this.redact(`qBittorrent request ${path} failed: ${String(error)}`), 'DOWNLOAD_BACKEND_ERROR', { cause: error })
       }
       this.setCookies(response)
       if (response.status === 403 && attempt === 0) {
@@ -126,21 +126,21 @@ export class QBittorrentClient {
       }
       if (response.status >= 400) {
         const body = (await response.text().catch(() => '')).slice(0, 200)
-        throw new AcquisitionError(
+        throw new DownloadError(
           this.redact(`qBittorrent ${path} returned HTTP ${response.status}: ${body}`),
-          response.status === 401 || response.status === 403 ? 'ACQUIRE_BACKEND_AUTH' : 'ACQUIRE_BACKEND_ERROR',
+          response.status === 401 || response.status === 403 ? 'DOWNLOAD_BACKEND_AUTH' : 'DOWNLOAD_BACKEND_ERROR',
           { permanent: response.status === 400 || response.status === 415 || response.status === 401 || response.status === 403 },
         )
       }
       return response
     }
-    throw new AcquisitionError(`qBittorrent ${path}: authentication failed`, 'ACQUIRE_BACKEND_AUTH', { permanent: true })
+    throw new DownloadError(`qBittorrent ${path}: authentication failed`, 'DOWNLOAD_BACKEND_AUTH', { permanent: true })
   }
 
   /** Queue a torrent; returns a persistent handle. */
   async submit(payload: TorrentPayload, label: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
     if (payload.magnet === undefined && payload.torrent === undefined) {
-      throw new AcquisitionError('qBittorrent accepts torrents only', 'ACQUIRE_INVALID_REQUEST', { permanent: true })
+      throw new DownloadError('qBittorrent accepts torrents only', 'DOWNLOAD_INVALID_REQUEST', { permanent: true })
     }
     const form = new FormData()
     form.set('tags', label)
@@ -162,7 +162,7 @@ export class QBittorrentClient {
     // qBittorrent answers "Fails." for duplicates too; the lookup in
     // status() finds an existing torrent when there is one.
     if (text.startsWith('fails') && (infoHash === undefined || infoHash === '')) {
-      throw new AcquisitionError('qBittorrent rejected the torrent', 'ACQUIRE_BACKEND_ERROR', { permanent: true })
+      throw new DownloadError('qBittorrent rejected the torrent', 'DOWNLOAD_BACKEND_ERROR', { permanent: true })
     }
     return { info_hash: infoHash ?? '', tag: label }
   }
@@ -176,7 +176,7 @@ export class QBittorrentClient {
     try {
       items = await response.json()
     } catch (error: unknown) {
-      throw new AcquisitionError('qBittorrent returned invalid JSON', 'ACQUIRE_BACKEND_ERROR', { cause: error })
+      throw new DownloadError('qBittorrent returned invalid JSON', 'DOWNLOAD_BACKEND_ERROR', { cause: error })
     }
     if (!Array.isArray(items) || items.length === 0) return undefined
     const first: unknown = items[0]

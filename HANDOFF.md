@@ -8,7 +8,7 @@ ffmpeg inside, Convos/XMTP QR output. Build context = this repo,
 `docker/Dockerfile`.
 
 ## Where things stand (2026-09-27, main @ b61983d + unpushed CI fix)
-- Prowlarr URL split, dsh-tool-acquisition arm, dsh-arkiv chain fix: done,
+- Prowlarr URL split, dsh-tool-download arm, dsh-arkiv chain fix: done,
   tested, pushed.
 - `docker/` context exists and is pushed. Image builds were green until the
   runtime test showed ALL 13 `link:` bundles "failed to import".
@@ -54,7 +54,7 @@ podman exec agent-test tail -5 /data/logs/convos-qr.out.log  # want: QR output
 ```
 
 Build-time gates already in the Dockerfile: `dsh --dump-default-config` +
-a node import check of dsh-wallet + dsh-tool-acquisition.
+a node import check of dsh-wallet + dsh-tool-download.
 
 ## Gotchas (learned the hard way)
 - `podman build ... | tail` hides failure: check `${PIPESTATUS[0]}`.

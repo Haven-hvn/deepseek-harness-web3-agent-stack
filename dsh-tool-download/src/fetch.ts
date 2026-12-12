@@ -6,17 +6,17 @@
  * file gets an extension matching its sniffed content so type checks work
  * even when the server lied.
  *
- * @module dsh-tool-acquisition/fetch
+ * @module dsh-tool-download/fetch
  */
 
 import { createWriteStream, promises as fs } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { checkFetchTarget } from './fetchSafety.ts'
-import { AcquisitionError } from './errors.ts'
+import { DownloadError } from './errors.ts'
 import { detectMime, extensionForMime } from './filetype.ts'
 import { describeUrl } from './redact.ts'
 
-export const DEFAULT_USER_AGENT = 'dsh-tool-acquisition/0.1.0'
+export const DEFAULT_USER_AGENT = 'dsh-tool-download/0.1.0'
 const CHUNK_HARD_CAP_BYTES = 256 * 1024 * 1024
 
 /** Injectable fetch (tests pass a stub; production uses global fetch). */
@@ -80,7 +80,7 @@ function filenameFromDisposition(value: string): string | undefined {
 }
 
 function fail(message: string, options?: { permanent?: boolean; retryAfterMs?: number; cause?: unknown }): never {
-  throw new AcquisitionError(message, options?.permanent === true ? 'ACQUIRE_FETCH_ERROR' : 'ACQUIRE_FETCH_ERROR', {
+  throw new DownloadError(message, options?.permanent === true ? 'DOWNLOAD_FETCH_ERROR' : 'DOWNLOAD_FETCH_ERROR', {
     permanent: options?.permanent ?? false,
     ...(options?.retryAfterMs !== undefined ? { retryAfterMs: options.retryAfterMs } : {}),
     ...(options?.cause !== undefined ? { cause: options.cause } : {}),
@@ -156,9 +156,9 @@ export async function fetchDirect(
   const declared = Number(final.headers.get('content-length') ?? '')
   if (Number.isFinite(declared) && declared > policy.maxBytes) {
     await final.body?.cancel().catch(() => undefined)
-    throw new AcquisitionError(
+    throw new DownloadError(
       `download is ${declared} bytes, over the ${policy.maxBytes} byte cap`,
-      'ACQUIRE_TOO_LARGE',
+      'DOWNLOAD_TOO_LARGE',
       { permanent: true },
     )
   }
@@ -179,9 +179,9 @@ export async function fetchDirect(
       if (written > hardCap) {
         out.destroy()
         await fs.unlink(part).catch(() => undefined)
-        throw new AcquisitionError(
+        throw new DownloadError(
           `download exceeded the ${policy.maxBytes} byte cap`,
-          'ACQUIRE_TOO_LARGE',
+          'DOWNLOAD_TOO_LARGE',
           { permanent: true },
         )
       }
@@ -191,7 +191,7 @@ export async function fetchDirect(
   } catch (error: unknown) {
     out.destroy()
     await fs.unlink(part).catch(() => undefined)
-    if (error instanceof AcquisitionError) throw error
+    if (error instanceof DownloadError) throw error
     if (options.signal?.aborted === true) fail('download aborted', { cause: error })
     fail(`download of ${describeUrl(current)} failed mid-body: ${String(error)}`, { cause: error })
   } finally {

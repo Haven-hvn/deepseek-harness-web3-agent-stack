@@ -4,7 +4,7 @@
  * extension, then a text heuristic. Types are sniffed from content, never
  * trusted from extensions, because indexer files often lie.
  *
- * @module dsh-tool-acquisition/filetype
+ * @module dsh-tool-download/filetype
  */
 
 import { readFileSync } from 'node:fs'

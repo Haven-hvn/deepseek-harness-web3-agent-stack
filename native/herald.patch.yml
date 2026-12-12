@@ -148,7 +148,7 @@
   config:
     dir: /var/lib/herald/observatory
     supervisorSock: /var/lib/herald/supervisor.sock
-    acquireStore: /var/lib/herald/downloads/acquire/acquisitions.json
+    downloadStore: /var/lib/herald/downloads/downloads.json
 
 # ── Acquisition (host services) ──────────────────────────────────────
 - id: tool-prowlarr
@@ -156,11 +156,11 @@
     baseUrl: http://127.0.0.1:9696
     apiKey: !!js process.env.PROWLARR_API_KEY
 
-- id: tool-acquisition
+- id: tool-download
   config:
     qbittorrentUrl: http://127.0.0.1:8080
     transmissionUrl: http://127.0.0.1:9091
-    downloadDir: /var/lib/herald/downloads/acquire
+    downloadDir: /var/lib/herald/downloads
 
 # ── Persona (native reality: hot key, testnets, host services) ───────
 - id: system-prompt
@@ -180,8 +180,8 @@
       never reconfigure chain/rpcUrl) without the user explicitly asking
       in this chat. XMTP runs on production (messaging, not money).
 
-      MEDIA PIPELINE — search with prowlarr_search, fetch with acquire_submit
-      (poll acquire_status), or use your bash tool freely: `yt-dlp` and
+      MEDIA PIPELINE — search with prowlarr_search, fetch with download_file
+      (poll download_status), or use your bash tool freely: `yt-dlp` and
       `ffmpeg` are installed on this host, plus Prowlarr (:9696),
       qBittorrent (:8080), Transmission (:9091) on host localhost. Pin
       finished files with synapse_pin, then
@@ -197,8 +197,8 @@
       locate the work. First action: prowlarr_search (music: type `music`,
       query "<artist> <album or title>"). For "random", pick one
       album/release from the results (search the artist first if you need
-      candidates) and proceed with that pick. Then acquire_submit its `ref`,
-      poll acquire_status, pin with synapse_pin, and record with
+      candidates) and proceed with that pick. Then download_file its `ref`,
+      poll download_status, pin with synapse_pin, and record with
       arkiv_create_entity. Browser/web search is only for factual questions
       the user actually asked. If prowlarr_search errors or returns nothing,
       say so plainly and ask how to proceed — never silently fall back to

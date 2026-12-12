@@ -28,7 +28,7 @@ Decisions, with the harness evidence behind each:
 
 1. New `dsh-exactly-once` plugin (proposed path): `tools/execute` wrapper with treasury-style write-tool name patterns; in-flight map keyed `(agent?, rootCallId, callId)` including PTC `parent` sub-dispatches (attach, don't re-run); settled lookup in session history returning the recorded result without dispatch.
 2. Repeat-after-ambiguous tracking per `(agent, name, canonical args)` mirroring repeat-tool-reminder (left untouched): exact write-repeat after non-success consults that tool's `checkCommitted` read-back when one exists (Phase 2 adds them); without a hook, allow re-dispatch but record the attempt and echo a retry key in errors. Net of Phase 1: redelivery and in-flight double-submit solved exactly; ambiguous-retry read-back arrives per tool in Phase 2.
-3. Writes exclusive: drop `isConcurrencySafe: () => true` from `acquire_submit` (keep `acquire_status` read-safe); verify the other write tools omit it (default exclusive barrier).
+3. Writes exclusive: drop `isConcurrencySafe: () => true` from `download_file` (keep `download_status` read-safe); verify the other write tools omit it (default exclusive barrier).
 4. Persona: three-line exactly-once instruction in `dsh-persona` and the container profile — on tool error/timeout call the matching status/read tool before resubmitting; never report success without read-back evidence.
 
 **Phase 2 — commit points (web3 stack only)**
@@ -36,7 +36,7 @@ Decisions, with the harness evidence behind each:
 5. `dsh-wallet`: per-wallet-name mutex over fetch-nonce→sign→send plus a pre-broadcast `(attempt → txHash/nonce)` record for read-back.
 6. `erc8004_register`, `rr_launch`/`rr_sweep`/`rr_heartbeat`: bounded receipt wait with documented timeout; `checkCommitted` via tx/receipt lookup plus `tokenURI`/`ownerOf` / router state; `registerAgent` resumable (reuse CID, single `register` tx).
 7. XMTP outbox: persist `(conversationId, inboundMessageId) → sentMessageId`; one `sendText` per inbound across redelivery and restart (also hardens the memory-only 5000-entry seen-set).
-8. Acquisition: `HandleStore` attempt→handle map; resubmit resolves by content identity (infohash/URL) with backend status check; failover records the committing backend before polling so a qBittorrent timeout-after-queue never also queues Transmission. No arg injection needed anywhere — read-back is by content identity and session history.
+8. Acquisition: `DownloadStore` attempt→handle map; resubmit resolves by content identity (infohash/URL) with backend status check; failover records the committing backend before polling so a qBittorrent timeout-after-queue never also queues Transmission. No arg injection needed anywhere — read-back is by content identity and session history.
 9. Synapse/Arkiv: `checkCommitted` by content identity (deterministic CID; entity attribute query) plus attempt records. `aol_decrypt` needs no change (local overwrite converges; fresh nonce per actual dispatch stays).
 
 **Phase 3 — deep harness (optional, deferred by default)**

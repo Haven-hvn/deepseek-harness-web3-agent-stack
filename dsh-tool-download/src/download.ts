@@ -13,7 +13,7 @@
  * Every submit persists a record, so `status` replays terminal results
  * and resumes polling pending ones — including after a restart.
  *
- * @module dsh-tool-acquisition/acquire
+ * @module dsh-tool-download/download
  */
 
 import { createHash, randomBytes } from 'node:crypto'
@@ -22,7 +22,7 @@ import { basename, dirname, join } from 'node:path'
 // Type-only: the exactly-once read-back verdict (no runtime dependency).
 import type { CheckDecision } from 'dsh-exactly-once'
 import { isTorrent, magnetDisplayName, magnetInfoHash, parseTorrent } from './bencode.ts'
-import { AcquisitionError } from './errors.ts'
+import { DownloadError } from './errors.ts'
 import type { FetchFn, FetchedFile, FetchPolicy } from './fetch.ts'
 import { fetchDirect, safeFilename } from './fetch.ts'
 import { mediaKind } from './filetype.ts'
@@ -34,14 +34,14 @@ import type { QBittorrentOptions } from './qbittorrent.ts'
 import { describeUrl } from './redact.ts'
 import { SelectionPolicy } from './selection.ts'
 import type { SelectionOptions } from './selection.ts'
-import { HandleStore } from './store.ts'
+import { DownloadStore } from './store.ts'
 import { TransmissionClient } from './transmission.ts'
 import type { TransmissionOptions } from './transmission.ts'
 import { isTerminalState } from './types.ts'
-import type { AcquiredFile, AcquireResult, AcquireState, BackendStatus, ImportMode, PendingAcquisition, PendingList, StoredAcquisition, TorrentClientName, TorrentPayload } from './types.ts'
+import type { DownloadedFile, DownloadResult, DownloadState, BackendStatus, ImportMode, PendingDownload, PendingList, StoredDownload, TorrentClientName, TorrentPayload } from './types.ts'
 
 /** One submit call (flat: mirrors the tool parameters). */
-export interface AcquireSubmitInput {
+export interface DownloadSubmitInput {
   magnet?: string
   url?: string
   /** Short server-side ref from prowlarr_search (preferred over copying links). */
@@ -55,8 +55,8 @@ export interface AcquireSubmitInput {
   waitMs?: number
 }
 
-/** Options for {@link AcquireService}. */
-export interface AcquireServiceOptions {
+/** Options for {@link DownloadService}. */
+export interface DownloadServiceOptions {
   prowlarrBaseUrl: string
   prowlarrApiKey: string
   prowlarrTimeoutMs: number
@@ -89,7 +89,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-function terminal(state: AcquireState): boolean {
+function terminal(state: DownloadState): boolean {
   return isTerminalState(state)
 }
 
@@ -132,7 +132,7 @@ const PRE_QUEUE_CODES: ReadonlySet<string> = new Set([
 ])
 
 /** Whether a submit failure's cause chain proves the request never arrived. */
-export function isDefinitePreQueue(error: AcquisitionError): boolean {
+export function isDefinitePreQueue(error: DownloadError): boolean {
   const seen = new Set<unknown>()
   let current: unknown = error
   while (current instanceof Error && !seen.has(current)) {
@@ -145,17 +145,17 @@ export function isDefinitePreQueue(error: AcquisitionError): boolean {
 }
 
 /**
- * Mint a short, transcription-safe handle id (`acq_` + 12 hex chars).
+ * Mint a short, transcription-safe handle id (`dl_` + 12 hex chars).
  * Short enough to copy exactly (the `pl_` ref length class); the
  * host-side store remains the source of truth, so a lost handle is
  * recovered via `_pending`, never by spelling.
  */
 export function mintHandleId(): string {
-  return `acq_${randomBytes(6).toString('hex')}`
+  return `dl_${randomBytes(6).toString('hex')}`
 }
 
 /** Whether the caller session may see a record (legacy records: open). */
-export function ownerPermits(record: StoredAcquisition, sessionId?: string): boolean {
+export function ownerPermits(record: StoredDownload, sessionId?: string): boolean {
   if (sessionId === undefined) return true
   if (record.ownerSessionId === undefined) return true
   return record.ownerSessionId === sessionId
@@ -172,25 +172,25 @@ function rejectInfoPage(file: FetchedFile, link: string): void {
   const sniffed = file.mime.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   const declared = file.contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   if (sniffed !== 'text/html' && declared !== 'text/html') return
-  throw new AcquisitionError(
+  throw new DownloadError(
     `Prowlarr reference resolved to an HTML page, not downloadable bytes — this is usually an indexer info/details page (often a login gate), not the release link. Pass the downloadUrl/magnetUrl link from prowlarr_search, not the info URL: ${describeUrl(link)}`,
-    'ACQUIRE_INVALID_REQUEST',
+    'DOWNLOAD_INVALID_REQUEST',
     { permanent: true },
   )
 }
 
 /** Submits downloads and polls them to completion. */
-export class AcquireService {
-  private readonly store: HandleStore
+export class DownloadService {
+  private readonly store: DownloadStore
   private readonly fetchFn: FetchFn | undefined
 
-  constructor(private readonly options: AcquireServiceOptions) {
-    this.store = new HandleStore(join(options.downloadDir, 'acquisition-handles.json'))
+  constructor(private readonly options: DownloadServiceOptions) {
+    this.store = new DownloadStore(join(options.downloadDir, 'downloads.json'))
     this.fetchFn = options.fetchFn
   }
 
   /** Backend handle store (diagnostics, tests). */
-  handles(): HandleStore {
+  handles(): DownloadStore {
     return this.store
   }
 
@@ -201,11 +201,11 @@ export class AcquireService {
   private makeBackend(name: TorrentClientName): QBittorrentClient | TransmissionClient {
     if (name === 'qbittorrent') {
       const cfg = this.options.qbittorrent
-      if (cfg === undefined || cfg.url === '') throw new AcquisitionError('qbittorrent is not configured', 'ACQUIRE_NOT_CONFIGURED')
+      if (cfg === undefined || cfg.url === '') throw new DownloadError('qbittorrent is not configured', 'DOWNLOAD_NOT_CONFIGURED')
       return new QBittorrentClient({ ...cfg, timeoutMs: this.clientTimeout(), ...(this.fetchFn !== undefined ? { fetchFn: this.fetchFn } : {}) })
     }
     const cfg = this.options.transmission
-    if (cfg === undefined || cfg.url === '') throw new AcquisitionError('transmission is not configured', 'ACQUIRE_NOT_CONFIGURED')
+    if (cfg === undefined || cfg.url === '') throw new DownloadError('transmission is not configured', 'DOWNLOAD_NOT_CONFIGURED')
     return new TransmissionClient({ ...cfg, timeoutMs: this.clientTimeout(), ...(this.fetchFn !== undefined ? { fetchFn: this.fetchFn } : {}) })
   }
 
@@ -226,7 +226,7 @@ export class AcquireService {
       const id = mintHandleId()
       if ((await this.store.get(id)) === undefined) return id
     }
-    throw new AcquisitionError('could not mint a unique handle id', 'ACQUIRE_BACKEND_ERROR')
+    throw new DownloadError('could not mint a unique handle id', 'DOWNLOAD_BACKEND_ERROR')
   }
 
   /**
@@ -237,7 +237,7 @@ export class AcquireService {
    * record so only that session may later list or poll it. Omitted for
    * agentless service calls (tests, host-side), which see all records.
    */
-  async submit(input: AcquireSubmitInput, signal?: AbortSignal, ownerSessionId?: string): Promise<AcquireResult> {
+  async submit(input: DownloadSubmitInput, signal?: AbortSignal, ownerSessionId?: string): Promise<DownloadResult> {
     const sources = [
       input.magnet !== undefined && input.magnet !== '' ? 'magnet' : undefined,
       input.url !== undefined && input.url !== '' ? 'url' : undefined,
@@ -245,16 +245,16 @@ export class AcquireService {
       (input.downloadUrl !== undefined && input.downloadUrl !== '') || (input.magnetUrl !== undefined && input.magnetUrl !== '') ? 'prowlarr' : undefined,
     ].filter((s): s is string => s !== undefined)
     if (sources.length === 0) {
-      throw new AcquisitionError('one source is required: magnet, url, ref, or downloadUrl/magnetUrl', 'ACQUIRE_INVALID_REQUEST', { permanent: true })
+      throw new DownloadError('one source is required: magnet, url, ref, or downloadUrl/magnetUrl', 'DOWNLOAD_INVALID_REQUEST', { permanent: true })
     }
     if (sources.length > 1) {
-      throw new AcquisitionError(`only one source per call; got ${sources.join(' + ')}`, 'ACQUIRE_INVALID_REQUEST', { permanent: true })
+      throw new DownloadError(`only one source per call; got ${sources.join(' + ')}`, 'DOWNLOAD_INVALID_REQUEST', { permanent: true })
     }
     const waitMs = Math.min(Math.max(0, input.waitMs ?? this.options.defaultWaitMs), this.options.maxWaitMs)
     const id = await this.mintHandle()
     const workDir = join(this.options.downloadDir, 'files', id)
 
-    const title = AcquireService.displayTitle(input, id)
+    const title = DownloadService.displayTitle(input, id)
     if (input.magnet !== undefined && input.magnet !== '') {
       return await this.submitTorrent(id, { magnet: input.magnet }, title, waitMs, signal, undefined, ownerSessionId)
     }
@@ -284,9 +284,9 @@ export class AcquireService {
     if (input.ref !== undefined && input.ref !== '') {
       const stored = takeReleaseLinks(input.ref)
       if (stored === undefined) {
-        throw new AcquisitionError(
+        throw new DownloadError(
           `unknown or expired release ref '${input.ref}' (refs die with the process) — re-run prowlarr_search and pass a fresh ref`,
-          'ACQUIRE_INVALID_REQUEST',
+          'DOWNLOAD_INVALID_REQUEST',
           { permanent: true },
         )
       }
@@ -297,7 +297,7 @@ export class AcquireService {
         : (input.magnetUrl ?? '')
     }
     if (link === '') {
-      throw new AcquisitionError('prowlarr reference needs ref, downloadUrl, or magnetUrl', 'ACQUIRE_INVALID_REQUEST', { permanent: true })
+      throw new DownloadError('prowlarr reference needs ref, downloadUrl, or magnetUrl', 'DOWNLOAD_INVALID_REQUEST', { permanent: true })
     }
     const refKey = refKeyFor(link)
     const existing = await this.resolveExistingScoped(await this.store.findByContentKey(refKey), signal, ownerSessionId)
@@ -371,7 +371,7 @@ export class AcquireService {
    * caller should start fresh (no match, or the backend reports the
    * torrent gone).
    */
-  private async resolveExisting(record: StoredAcquisition | undefined, signal: AbortSignal | undefined): Promise<AcquireResult | undefined> {
+  private async resolveExisting(record: StoredDownload | undefined, signal: AbortSignal | undefined): Promise<DownloadResult | undefined> {
     if (record === undefined) return undefined
     if (record.state === 'completed') return this.render(record)
     const refreshed = await this.status(record.id, signal)
@@ -385,10 +385,10 @@ export class AcquireService {
    * caller starts fresh with its own record.
    */
   private async resolveExistingScoped(
-    record: StoredAcquisition | undefined,
+    record: StoredDownload | undefined,
     signal: AbortSignal | undefined,
     ownerSessionId?: string,
-  ): Promise<AcquireResult | undefined> {
+  ): Promise<DownloadResult | undefined> {
     if (record === undefined) return undefined
     if (!ownerPermits(record, ownerSessionId)) return undefined
     if (record.state === 'completed') return this.render(record)
@@ -402,28 +402,28 @@ export class AcquireService {
    * @param handleId - handle id from a prior submit.
    * @param signal - caller cancellation.
    * @param ownerSessionId - caller session. A handle owned by another
-   * session reports `ACQUIRE_NOT_FOUND` (existence is not leaked). Omit
+   * session reports `DOWNLOAD_NOT_FOUND` (existence is not leaked). Omit
    * for agentless host-side calls (tests, watcher), which see all.
    */
-  async status(handleId: string, signal?: AbortSignal, ownerSessionId?: string): Promise<AcquireResult> {
+  async status(handleId: string, signal?: AbortSignal, ownerSessionId?: string): Promise<DownloadResult> {
     const record = await this.store.get(handleId)
     if (record === undefined || !ownerPermits(record, ownerSessionId)) {
-      throw new AcquisitionError(`unknown handle '${handleId}'`, 'ACQUIRE_NOT_FOUND', { permanent: true })
+      throw new DownloadError(`unknown handle '${handleId}'`, 'DOWNLOAD_NOT_FOUND', { permanent: true })
     }
     if (terminal(record.state)) return this.render(record)
     const backend = this.makeBackend(record.backend as TorrentClientName)
     let current: BackendStatus
     try {
-      current = await backend.status(record.handle, ...(signal !== undefined ? [signal] : []))
+      current = await backend.status(record.backendHandle, ...(signal !== undefined ? [signal] : []))
     } catch (error: unknown) {
-      if (error instanceof AcquisitionError && error.code === 'ACQUIRE_NOT_CONFIGURED') throw error
+      if (error instanceof DownloadError && error.code === 'DOWNLOAD_NOT_CONFIGURED') throw error
       throw error
     }
     if (current.state === 'completed' && current.contentPath !== undefined) {
       return await this.finalize(record, current.contentPath)
     }
     if (current.state === 'failed' || current.state === 'missing') {
-      const updated: StoredAcquisition = {
+      const updated: StoredDownload = {
         ...record,
         state: current.state,
         progress: current.progress,
@@ -437,7 +437,7 @@ export class AcquireService {
     // submit-uncertain note once the torrent is confirmed queued).
     const { error: _stale, ...rest } = record
     void _stale
-    const updated: StoredAcquisition = {
+    const updated: StoredDownload = {
       ...rest,
       state: current.state,
       progress: current.progress,
@@ -448,9 +448,9 @@ export class AcquireService {
     return this.render(updated)
   }
 
-  private render(record: StoredAcquisition): AcquireResult {
+  private render(record: StoredDownload): DownloadResult {
     return {
-      handle: record.id,
+      id: record.id,
       state: record.state,
       progress: record.progress,
       files: record.files,
@@ -460,7 +460,7 @@ export class AcquireService {
   }
 
   /** One pending record refreshed from its backend (finalizes when completed). */
-  private async refreshPending(record: StoredAcquisition, signal?: AbortSignal): Promise<StoredAcquisition> {
+  private async refreshPending(record: StoredDownload, signal?: AbortSignal): Promise<StoredDownload> {
     if (isTerminalState(record.state)) return record
     const refreshed = await this.status(record.id, signal)
     const stored = (await this.store.get(record.id)) ?? record
@@ -482,7 +482,7 @@ export class AcquireService {
    */
   async pending(ownerSessionId?: string, now: number = Date.now(), signal?: AbortSignal): Promise<PendingList> {
     const records = await this.store.pending(ownerSessionId)
-    const list: PendingAcquisition[] = []
+    const list: PendingDownload[] = []
     for (const record of records) {
       let current = record
       try {
@@ -493,7 +493,7 @@ export class AcquireService {
       if (isTerminalState(current.state)) continue
       const created = Date.parse(current.createdAt)
       list.push({
-        handle: current.id,
+        id: current.id,
         title: current.title,
         state: current.state as 'queued' | 'downloading',
         progress: current.progress,
@@ -511,7 +511,7 @@ export class AcquireService {
    * Every pending record across sessions (host-side only, for the
    * completion watcher — never exposed to the model).
    */
-  async listAllPending(): Promise<StoredAcquisition[]> {
+  async listAllPending(): Promise<StoredDownload[]> {
     return this.store.pending(undefined)
   }
 
@@ -523,7 +523,7 @@ export class AcquireService {
    * @param windowMs - how far back `updatedAt` still counts.
    * @param now - clock (tests pin this).
    */
-  async recentTerminalForSession(sessionId: string, windowMs: number, now: number = Date.now()): Promise<StoredAcquisition[]> {
+  async recentTerminalForSession(sessionId: string, windowMs: number, now: number = Date.now()): Promise<StoredDownload[]> {
     return this.store.recentTerminal(sessionId, windowMs, now)
   }
 
@@ -536,16 +536,16 @@ export class AcquireService {
     signal: AbortSignal | undefined,
     contentKey?: string,
     ownerSessionId?: string,
-  ): Promise<AcquireResult> {
+  ): Promise<DownloadResult> {
     const kind = mediaKind(file.mime)
     if (kind === 'torrent') {
       return await this.submitTorrentBytes(id, await fs.readFile(file.path), file.path, title, waitMs, signal, ownerSessionId)
     }
     if (kind === 'nzb') {
       await fs.unlink(file.path).catch(() => undefined)
-      throw new AcquisitionError(
+      throw new DownloadError(
         'release is an NZB but no Usenet backend is configured (this arm supports torrents and direct downloads only)',
-        'ACQUIRE_UNSUPPORTED',
+        'DOWNLOAD_UNSUPPORTED',
         { permanent: true },
       )
     }
@@ -566,19 +566,19 @@ export class AcquireService {
     const chosen = single.selectFiles(file.path)
     if (chosen.length === 0) {
       await fs.unlink(file.path).catch(() => undefined)
-      throw new AcquisitionError(
+      throw new DownloadError(
         `downloaded file is ${file.mime}, which accept/reject does not allow`,
-        'ACQUIRE_SELECT_REJECTED',
+        'DOWNLOAD_SELECT_REJECTED',
         { permanent: true },
       )
     }
     const destDir = join(this.options.downloadDir, 'imports', id)
     const imported = importFiles([file.path], destDir, { mode: this.options.importMode, root: dirname(file.path) })
     const first = imported[0] as string
-    const record: StoredAcquisition = {
+    const record: StoredDownload = {
       id,
       backend: 'direct',
-      handle: {},
+      backendHandle: {},
       title,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -601,9 +601,9 @@ export class AcquireService {
     signal: AbortSignal | undefined,
     aliasKey?: string,
     ownerSessionId?: string,
-  ): Promise<AcquireResult> {
+  ): Promise<DownloadResult> {
     if (this.options.torrentClients.length === 0) {
-      throw new AcquisitionError('release is a torrent but no torrent client is configured', 'ACQUIRE_NO_BACKEND', { permanent: true })
+      throw new DownloadError('release is a torrent but no torrent client is configured', 'DOWNLOAD_NO_BACKEND', { permanent: true })
     }
     // Resubmit by content identity: the same torrent resolves to its
     // record (refreshed from the backend) instead of queueing twice.
@@ -616,7 +616,7 @@ export class AcquireService {
     const label = `acquire-${id}`
     let handle: Record<string, unknown> | undefined
     let backendName: TorrentClientName | undefined
-    let lastError: AcquisitionError | undefined
+    let lastError: DownloadError | undefined
     for (const name of this.options.torrentClients) {
       let backend: QBittorrentClient | TransmissionClient
       try {
@@ -624,7 +624,7 @@ export class AcquireService {
       } catch (error: unknown) {
         // Disabled backends (no URL) are skipped, not fatal: "empty =
         // backend disabled" per the config docs.
-        if (error instanceof AcquisitionError && error.code === 'ACQUIRE_NOT_CONFIGURED') {
+        if (error instanceof DownloadError && error.code === 'DOWNLOAD_NOT_CONFIGURED') {
           lastError = error
           continue
         }
@@ -635,7 +635,7 @@ export class AcquireService {
         backendName = name
         break
       } catch (error: unknown) {
-        if (!(error instanceof AcquisitionError)) throw error
+        if (!(error instanceof DownloadError)) throw error
         // The payload's fault (or otherwise hopeless): no other backend can help.
         if (error.permanent) throw error
         // The request provably never arrived: failing over is safe.
@@ -660,8 +660,8 @@ export class AcquireService {
         // the retry resolves instead of double-queueing, then throw
         // ambiguous (the guard stamps it; the model polls status).
         const now = new Date().toISOString()
-        const uncertain: StoredAcquisition = {
-          id, backend: name, handle: { info_hash: payload.infoHash ?? magnetInfoHash(payload.magnet ?? '') ?? '', tag: label },
+        const uncertain: StoredDownload = {
+          id, backend: name, backendHandle: { info_hash: payload.infoHash ?? magnetInfoHash(payload.magnet ?? '') ?? '', tag: label },
           title, createdAt: now, updatedAt: now, state: 'queued', progress: 0, files: [],
           error: `submit to ${name} was interrupted after the request was sent; the torrent may be queued — poll status (handle "${id}") instead of resubmitting elsewhere`,
           ...(ownerSessionId !== undefined ? { ownerSessionId } : {}),
@@ -669,20 +669,20 @@ export class AcquireService {
           ...(aliasKey !== undefined && aliasKey !== contentKey ? { aliases: [aliasKey] } : {}),
         }
         await this.store.put(uncertain)
-        throw new AcquisitionError(
+        throw new DownloadError(
           `submit to ${name} is uncertain (the torrent may be queued): ${error.message} — poll status (handle "${id}"); the record resolves once ${name} answers`,
-          'ACQUIRE_BACKEND_ERROR',
+          'DOWNLOAD_BACKEND_ERROR',
           { cause: error },
         )
       }
     }
     if (handle === undefined || backendName === undefined) {
-      throw lastError ?? new AcquisitionError('no torrent client is configured', 'ACQUIRE_NO_BACKEND', { permanent: true })
+      throw lastError ?? new DownloadError('no torrent client is configured', 'DOWNLOAD_NO_BACKEND', { permanent: true })
     }
     const backend = this.makeBackend(backendName)
     const now = new Date().toISOString()
-    let record: StoredAcquisition = {
-      id, backend: backendName, handle, title,
+    let record: StoredDownload = {
+      id, backend: backendName, backendHandle: handle, title,
       createdAt: now, updatedAt: now, state: 'queued', progress: 0, files: [],
       ...(ownerSessionId !== undefined ? { ownerSessionId } : {}),
       ...(contentKey !== undefined ? { contentKey } : {}),
@@ -694,9 +694,9 @@ export class AcquireService {
     for (;;) {
       let current: BackendStatus
       try {
-        current = await backend.status(record.handle, ...(signal !== undefined ? [signal] : []))
+        current = await backend.status(record.backendHandle, ...(signal !== undefined ? [signal] : []))
       } catch (error: unknown) {
-        if (error instanceof AcquisitionError && error.code === 'ACQUIRE_NOT_CONFIGURED') throw error
+        if (error instanceof DownloadError && error.code === 'DOWNLOAD_NOT_CONFIGURED') throw error
         throw error
       }
       if (current.state === 'completed' && current.contentPath !== undefined) return await this.finalize(record, current.contentPath)
@@ -739,11 +739,11 @@ export class AcquireService {
   }
 
   /** Select content files out of a completed download and import them. */
-  private async finalize(record: StoredAcquisition, contentPath: string): Promise<AcquireResult> {
+  private async finalize(record: StoredDownload, contentPath: string): Promise<DownloadResult> {
     const selection = new SelectionPolicy({ ...this.options.selection })
     const files = selection.selectFiles(contentPath)
     if (files.length === 0) {
-      const updated: StoredAcquisition = {
+      const updated: StoredDownload = {
         ...record, state: 'failed', progress: 1, updatedAt: new Date().toISOString(),
         error: 'no files matched the accepted types',
       }
@@ -762,9 +762,9 @@ export class AcquireService {
       mode: this.options.importMode,
       ...(root !== undefined ? { root } : {}),
     })
-    const resolved: AcquiredFile[] = []
+    const resolved: DownloadedFile[] = []
     for (const [index, path] of imported.entries()) {
-      const source = files[index] as AcquiredFile
+      const source = files[index] as DownloadedFile
       let size = source.size
       try {
         size = (await fs.stat(path)).size
@@ -773,7 +773,7 @@ export class AcquireService {
       }
       resolved.push({ path, size, mime: source.mime })
     }
-    const updated: StoredAcquisition = { ...record, state: 'completed', progress: 1, updatedAt: new Date().toISOString(), files: resolved }
+    const updated: StoredDownload = { ...record, state: 'completed', progress: 1, updatedAt: new Date().toISOString(), files: resolved }
     await this.store.put(updated)
     return this.render(updated)
   }
@@ -787,7 +787,7 @@ export class AcquireService {
     waitMs: number,
     signal: AbortSignal | undefined,
     ownerSessionId?: string,
-  ): Promise<AcquireResult> {
+  ): Promise<DownloadResult> {
     const meta = parseTorrent(data)
     await fs.unlink(spoolPath).catch(() => undefined)
     const payload: TorrentPayload = {
@@ -798,7 +798,7 @@ export class AcquireService {
   }
 
   /** Display title for a source (exported for tests). */
-  static displayTitle(input: AcquireSubmitInput, fallback: string): string {
+  static displayTitle(input: DownloadSubmitInput, fallback: string): string {
     if (input.title !== undefined && input.title !== '') return input.title
     for (const candidate of [input.magnet, input.magnetUrl]) {
       if (candidate !== undefined && candidate !== '') {

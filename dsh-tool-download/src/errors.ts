@@ -2,23 +2,23 @@
  * Classified acquisition failures. `message` never contains secrets —
  * every site redacts with {@link redactText} before throwing.
  *
- * @module dsh-tool-acquisition/errors
+ * @module dsh-tool-download/errors
  */
 
-import type { AcquisitionErrorCode } from './types.ts'
+import type { DownloadErrorCode } from './types.ts'
 
 /** A classified acquisition failure. */
-export class AcquisitionError extends Error {
+export class DownloadError extends Error {
   /** Machine-readable code. */
-  readonly code: AcquisitionErrorCode
+  readonly code: DownloadErrorCode
   /** True when retrying the same call cannot help. */
   readonly permanent: boolean
   /** Suggested wait before retrying, when known. */
   readonly retryAfterMs: number | undefined
 
-  constructor(message: string, code: AcquisitionErrorCode, options?: { cause?: unknown; permanent?: boolean; retryAfterMs?: number }) {
+  constructor(message: string, code: DownloadErrorCode, options?: { cause?: unknown; permanent?: boolean; retryAfterMs?: number }) {
     super(message, options?.cause !== undefined ? { cause: options.cause } : undefined)
-    this.name = 'AcquisitionError'
+    this.name = 'DownloadError'
     this.code = code
     this.permanent = options?.permanent ?? false
     this.retryAfterMs = options?.retryAfterMs
@@ -26,9 +26,9 @@ export class AcquisitionError extends Error {
 }
 
 /** An outbound fetch target derived from untrusted data was refused. Always permanent. */
-export class UnsafeURLError extends AcquisitionError {
+export class UnsafeURLError extends DownloadError {
   constructor(message: string, options?: { cause?: unknown }) {
-    super(message, 'ACQUIRE_UNSAFE_URL', { ...options, permanent: true })
+    super(message, 'DOWNLOAD_UNSAFE_URL', { ...options, permanent: true })
     this.name = 'UnsafeURLError'
   }
 }

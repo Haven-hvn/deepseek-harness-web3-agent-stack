@@ -54,7 +54,7 @@ jobs:
       - name: Build sibling dsh-arrr
         run: |
           set -euo pipefail
-          # dsh-tool-acquisition depends on dsh-tool-prowlarr via
+          # dsh-tool-download depends on dsh-tool-prowlarr via
           # file:../../dsh-arrr/...; its lib/ must exist before stack install.
           cd ../dsh-arrr && pnpm install --no-frozen-lockfile --ignore-scripts && pnpm -r run build
 

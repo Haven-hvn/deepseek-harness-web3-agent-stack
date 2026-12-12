@@ -15,7 +15,7 @@ export interface Config {
   transmissionUrl?: string
   prowlarrUrl?: string
   supervisorSock?: string
-  acquireStore?: string
+  downloadStore?: string
 }
 
 export const Config: z<Config> = z.object({
@@ -25,7 +25,7 @@ export const Config: z<Config> = z.object({
   transmissionUrl: z.string().default('http://127.0.0.1:9091'),
   prowlarrUrl: z.string().default('http://127.0.0.1:9696'),
   supervisorSock: z.string().default('/data/supervisor.sock'),
-  acquireStore: z.string().default('/data/downloads/acquire/acquisitions.json'),
+  downloadStore: z.string().default('/data/downloads/downloads.json'),
 })
 
 export function apply(ctx: Context, config: Config): void {
@@ -202,7 +202,7 @@ export function apply(ctx: Context, config: Config): void {
       transmissionUrl: config.transmissionUrl ?? 'http://127.0.0.1:9091',
       prowlarrUrl: config.prowlarrUrl ?? 'http://127.0.0.1:9696',
       supervisorSock: config.supervisorSock ?? '/data/supervisor.sock',
-      acquireStore: config.acquireStore ?? '/data/downloads/acquire/acquisitions.json',
+      downloadStore: config.downloadStore ?? '/data/downloads/downloads.json',
     }, [...catalog.values()], treasury, identity, xmtp, [...goals.values()], [...todos.values()]).then(live => store.writeLive(live)).catch(() => undefined)
   }
   tick()

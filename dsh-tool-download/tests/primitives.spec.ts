@@ -13,7 +13,7 @@ import {
   magnetInfoHash,
   parseTorrent,
 } from '../src/bencode.ts'
-import { AcquisitionError, UnsafeURLError } from '../src/errors.ts'
+import { DownloadError, UnsafeURLError } from '../src/errors.ts'
 import { fetchDirect, safeFilename } from '../src/fetch.ts'
 import { checkFetchTarget, hostMatches, ipIsPublic } from '../src/fetchSafety.ts'
 import {
@@ -35,7 +35,7 @@ import {
   stripSensitiveParams,
 } from '../src/redact.ts'
 import { SelectionPolicy } from '../src/selection.ts'
-import { HandleStore } from '../src/store.ts'
+import { DownloadStore } from '../src/store.ts'
 
 const KEY = 'abc123secretkey'
 const tmpRoots: string[] = []
@@ -352,25 +352,25 @@ describe('importer', () => {
 describe('store', () => {
   it('round-trips records and tolerates a missing file', async () => {
     const dir = tmpRoot()
-    const store = new HandleStore(join(dir, 'handles.json'))
+    const store = new DownloadStore(join(dir, 'handles.json'))
     await expect(store.get('nope')).resolves.toBeUndefined()
     const record = {
-      id: 'acq_1', backend: 'qbittorrent', handle: { info_hash: 'abc' }, title: 't',
+      id: 'dl_1', backend: 'qbittorrent', backendHandle: { info_hash: 'abc' }, title: 't',
       createdAt: '2026-01-01', updatedAt: '2026-01-01', state: 'queued' as const, progress: 0, files: [],
     }
     await store.put(record)
-    await expect(store.get('acq_1')).resolves.toEqual(record)
+    await expect(store.get('dl_1')).resolves.toEqual(record)
     // A fresh instance (a restart) still resolves the handle.
-    await expect(new HandleStore(join(dir, 'handles.json')).get('acq_1')).resolves.toEqual(record)
-    await store.remove('acq_1')
-    await expect(store.get('acq_1')).resolves.toBeUndefined()
+    await expect(new DownloadStore(join(dir, 'handles.json')).get('dl_1')).resolves.toEqual(record)
+    await store.remove('dl_1')
+    await expect(store.get('dl_1')).resolves.toBeUndefined()
     await expect(store.all()).resolves.toEqual([])
   })
   it('rejects a corrupt store file', async () => {
     const dir = tmpRoot()
     const file = join(dir, 'handles.json')
     writeFileSync(file, '{not json')
-    await expect(new HandleStore(file).get('x')).rejects.toBeInstanceOf(AcquisitionError)
+    await expect(new DownloadStore(file).get('x')).rejects.toBeInstanceOf(DownloadError)
   })
 })
 
@@ -451,14 +451,14 @@ describe('fetch', () => {
     expect(followed.kind).toBe('file')
     const magnet = await fetchDirect(`${origin}/tomagnet`, tmpRoot(), POLICY)
     expect(magnet).toEqual({ kind: 'magnet', magnet: 'magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' })
-    await expect(fetchDirect(`${origin}/loop`, tmpRoot(), POLICY)).rejects.toMatchObject({ code: 'ACQUIRE_FETCH_ERROR' })
+    await expect(fetchDirect(`${origin}/loop`, tmpRoot(), POLICY)).rejects.toMatchObject({ code: 'DOWNLOAD_FETCH_ERROR' })
   })
   it('classifies HTTP failures and enforces the byte cap', async () => {
-    await expect(fetchDirect(`${origin}/missing`, tmpRoot(), POLICY)).rejects.toMatchObject({ code: 'ACQUIRE_FETCH_ERROR' })
+    await expect(fetchDirect(`${origin}/missing`, tmpRoot(), POLICY)).rejects.toMatchObject({ code: 'DOWNLOAD_FETCH_ERROR' })
     bodies['/big'] = { status: 200, headers: { 'content-length': '999999999' }, body: 'x' }
-    await expect(fetchDirect(`${origin}/big`, tmpRoot(), POLICY)).rejects.toMatchObject({ code: 'ACQUIRE_TOO_LARGE' })
+    await expect(fetchDirect(`${origin}/big`, tmpRoot(), POLICY)).rejects.toMatchObject({ code: 'DOWNLOAD_TOO_LARGE' })
     bodies['/stream-big'] = { status: 200, body: 'y'.repeat(100) }
-    await expect(fetchDirect(`${origin}/stream-big`, tmpRoot(), { ...POLICY, maxBytes: 10 })).rejects.toMatchObject({ code: 'ACQUIRE_TOO_LARGE' })
+    await expect(fetchDirect(`${origin}/stream-big`, tmpRoot(), { ...POLICY, maxBytes: 10 })).rejects.toMatchObject({ code: 'DOWNLOAD_TOO_LARGE' })
   })
   it('refuses private targets unless allowed', async () => {
     bodies['/file'] = { status: 200, body: 'data' }
@@ -495,8 +495,8 @@ describe('prowlarr proxy', () => {
     await expect(client.resolve(`${origin}/2/download`, tmpRoot(), 't'))
       .resolves.toEqual({ kind: 'redirect', target: `${origin}/external/file.bin` })
     const wrong = new ProwlarrDownload({ baseUrl: origin, apiKey: 'wrong', timeoutMs: 5_000, maxBytes: 1024, userAgent: 'test' })
-    await expect(wrong.resolve(`${origin}/1/download`, tmpRoot(), 't')).rejects.toMatchObject({ code: 'ACQUIRE_PROWLARR_AUTH' })
+    await expect(wrong.resolve(`${origin}/1/download`, tmpRoot(), 't')).rejects.toMatchObject({ code: 'DOWNLOAD_PROWLARR_AUTH' })
     const unconfigured = new ProwlarrDownload({ baseUrl: origin, apiKey: '', timeoutMs: 5_000, maxBytes: 1024, userAgent: 'test' })
-    await expect(unconfigured.resolve(`${origin}/1/download`, tmpRoot(), 't')).rejects.toMatchObject({ code: 'ACQUIRE_NOT_CONFIGURED' })
+    await expect(unconfigured.resolve(`${origin}/1/download`, tmpRoot(), 't')).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_CONFIGURED' })
   })
 })

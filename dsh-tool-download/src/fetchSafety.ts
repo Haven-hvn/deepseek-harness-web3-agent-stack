@@ -9,7 +9,7 @@
  * hostile DNS server could still rebind between the two. Combine with
  * `allowedHosts` when that matters.
  *
- * @module dsh-tool-acquisition/fetchSafety
+ * @module dsh-tool-download/fetchSafety
  */
 
 import { lookup } from 'node:dns/promises'

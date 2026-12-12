@@ -10,15 +10,15 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as AcquisitionPlugin from '../src/index.ts'
-import { AcquireService, isDefinitePreQueue, refKeyFor, torrentKeyFor, urlKeyFor } from '../src/acquire.ts'
-import type { AcquireServiceOptions } from '../src/acquire.ts'
-import { AcquisitionError } from '../src/errors.ts'
+import * as DownloadPlugin from '../src/index.ts'
+import { DownloadService, isDefinitePreQueue, refKeyFor, torrentKeyFor, urlKeyFor } from '../src/download.ts'
+import type { DownloadServiceOptions } from '../src/download.ts'
+import { DownloadError } from '../src/errors.ts'
 import { QBittorrentClient } from '../src/qbittorrent.ts'
 import { TransmissionClient } from '../src/transmission.ts'
 import { storeReleaseLinks } from 'dsh-tool-prowlarr/links'
 import { resolveConfig } from '../src/index.ts'
-import type { AcquireResult } from '../src/types.ts'
+import type { DownloadResult } from '../src/types.ts'
 import { checkSessionLog as __checkSessionLog } from '@deepseek-ai/dsh-session'
 import type { SessionHeader as __SessionHeader, SessionId as __SessionId } from '@deepseek-ai/dsh-session'
 import { ArraySessionData as __ArraySessionData, SessionDataService as __SessionDataService } from '@deepseek-ai/dsh-session-data'
@@ -156,15 +156,15 @@ describe('QBittorrentClient', () => {
   })
   it('classifies bad credentials and rejected torrents', async () => {
     const bad = new QBittorrentClient({ url: qbUrl, username: 'u', password: 'wrong' })
-    await expect(bad.health()).rejects.toMatchObject({ code: 'ACQUIRE_BACKEND_AUTH' })
+    await expect(bad.health()).rejects.toMatchObject({ code: 'DOWNLOAD_BACKEND_AUTH' })
     qbAddReply = 'Fails.'
     const client = new QBittorrentClient({ url: qbUrl })
-    await expect(client.submit({ magnet: 'magnet:?xt=urn:other' }, 't')).rejects.toMatchObject({ code: 'ACQUIRE_BACKEND_ERROR' })
+    await expect(client.submit({ magnet: 'magnet:?xt=urn:other' }, 't')).rejects.toMatchObject({ code: 'DOWNLOAD_BACKEND_ERROR' })
   })
   it('rejects invalid .torrent bytes without touching the network', async () => {
     const client = new QBittorrentClient({ url: qbUrl })
     await expect(client.submit({ torrent: new TextEncoder().encode('junk') }, 't'))
-      .rejects.toMatchObject({ code: 'ACQUIRE_INVALID_TORRENT' })
+      .rejects.toMatchObject({ code: 'DOWNLOAD_INVALID_TORRENT' })
     expect(qbAdds).toHaveLength(0)
   })
 })
@@ -253,7 +253,7 @@ describe('TransmissionClient', () => {
     const authed = new TransmissionClient({ url: trUrl, username: 'u', password: PASS })
     await expect(authed.health()).resolves.toBe('Transmission 4.0.0')
     const bad = new TransmissionClient({ url: trUrl, username: 'u', password: 'wrong' })
-    await expect(bad.health()).rejects.toMatchObject({ code: 'ACQUIRE_BACKEND_AUTH' })
+    await expect(bad.health()).rejects.toMatchObject({ code: 'DOWNLOAD_BACKEND_AUTH' })
   })
   it('submits raw .torrent bytes as base64 metainfo', async () => {
     const client = new TransmissionClient({ url: trUrl })
@@ -304,7 +304,7 @@ afterEach(() => {
   for (const key of Object.keys(routes)) delete routes[key]
 })
 
-function serviceOptions(downloadDir: string, overrides: Partial<AcquireServiceOptions> = {}): AcquireServiceOptions {
+function serviceOptions(downloadDir: string, overrides: Partial<DownloadServiceOptions> = {}): DownloadServiceOptions {
   return {
     prowlarrBaseUrl: filesUrl,
     prowlarrApiKey: PROWLARR_KEY,
@@ -331,11 +331,11 @@ function serviceOptions(downloadDir: string, overrides: Partial<AcquireServiceOp
   }
 }
 
-describe('AcquireService', () => {
+describe('DownloadService', () => {
   it('fetches a direct URL inline and replays the completed handle after a restart', async () => {
     routes['/doc'] = { status: 200, body: '%PDF-1.4 fake-bytes' }
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const result = await service.submit({ url: `${filesUrl}/doc`, title: 'Doc' })
     expect(result.state).toBe('completed')
     expect(result.files).toHaveLength(1)
@@ -343,7 +343,7 @@ describe('AcquireService', () => {
     expect(result.files[0]?.path.startsWith(join(dir, 'imports'))).toBe(true)
     expect(result.backend).toBeUndefined()
     // A new service over the same dir (a restart) replays the terminal record.
-    const replayed = await new AcquireService(serviceOptions(dir)).status(result.handle)
+    const replayed = await new DownloadService(serviceOptions(dir)).status(result.id)
     expect(replayed).toEqual(result)
   })
   it('submits a magnet, stays pending, then finalizes on status', async () => {
@@ -354,13 +354,13 @@ describe('AcquireService', () => {
     writeFileSync(join(seed, 'info.nfo'), 'nfo')
     qbTorrents = [{ state: 'downloading', progress: 0.4 }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const pending = await service.submit({ magnet: MAGNET, title: 'Film' })
     expect(pending.state).toBe('downloading')
     expect(pending.backend).toBe('qbittorrent')
     expect(pending.files).toEqual([])
     qbTorrents = [{ state: 'uploading', progress: 1, content_path: seed }]
-    const done = await service.status(pending.handle)
+    const done = await service.status(pending.id)
     expect(done.state).toBe('completed')
     // Selection drops the sample and the .nfo.
     expect(done.files.map(f => f.path)).toHaveLength(1)
@@ -372,7 +372,7 @@ describe('AcquireService', () => {
     writeFileSync(seed, Buffer.from(MP4))
     qbTorrents = [{ state: 'uploading', progress: 1, content_path: seed }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir, { defaultWaitMs: 2_000 }))
+    const service = new DownloadService(serviceOptions(dir, { defaultWaitMs: 2_000 }))
     const result = await service.submit({ downloadUrl: `${filesUrl}/1/download?link=x`, title: 'Rel' })
     expect(result.state).toBe('completed')
     expect(qbAdds).toHaveLength(1)
@@ -384,7 +384,7 @@ describe('AcquireService', () => {
     writeFileSync(seed, Buffer.from(MP4))
     qbTorrents = [{ state: 'uploading', progress: 1, content_path: seed }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir, { defaultWaitMs: 2_000 }))
+    const service = new DownloadService(serviceOptions(dir, { defaultWaitMs: 2_000 }))
     // magnetUrl holding an http proxy link (as limetorrents returns) resolves like downloadUrl.
     const result = await service.submit({ magnetUrl: `${filesUrl}/1/download?link=x`, title: 'Rel' })
     expect(result.state).toBe('completed')
@@ -393,21 +393,21 @@ describe('AcquireService', () => {
   })
   it('refuses NZBs and invalid torrent bytes without failing over', async () => {
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     await expect(service.submit({ downloadUrl: `${filesUrl}/2/download`, title: 'N' }))
-      .rejects.toMatchObject({ code: 'ACQUIRE_UNSUPPORTED' })
+      .rejects.toMatchObject({ code: 'DOWNLOAD_UNSUPPORTED' })
     // Truncated bencode sniffs as a torrent but does not parse: permanent, no failover.
     await expect(service.submit({ downloadUrl: `${filesUrl}/3/download`, title: 'B' }))
-      .rejects.toMatchObject({ code: 'ACQUIRE_INVALID_TORRENT' })
+      .rejects.toMatchObject({ code: 'DOWNLOAD_INVALID_TORRENT' })
     expect(qbAdds).toHaveLength(0)
     expect(trAdds).toHaveLength(0)
   })
   it('rejects an indexer info page served behind a Prowlarr download link', async () => {
     routes['/7/download'] = { status: 200, headers: { 'content-type': 'text/html' }, body: '<html><body>login required</body></html>' }
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const error = await service.submit({ downloadUrl: `${filesUrl}/7/download`, title: 'Gate' }).catch(error => error)
-    expect(error).toMatchObject({ code: 'ACQUIRE_INVALID_REQUEST', permanent: true })
+    expect(error).toMatchObject({ code: 'DOWNLOAD_INVALID_REQUEST', permanent: true })
     expect(String(error.message)).toContain('info/details page')
     expect(qbAdds).toHaveLength(0)
     expect(trAdds).toHaveLength(0)
@@ -416,9 +416,9 @@ describe('AcquireService', () => {
     routes['/9/download'] = { status: 302, headers: { location: '/gate' }, body: '' }
     routes['/gate'] = { status: 200, headers: { 'content-type': 'text/html' }, body: '<html><body>login</body></html>' }
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     await expect(service.submit({ downloadUrl: `${filesUrl}/9/download`, title: 'Gate' }))
-      .rejects.toMatchObject({ code: 'ACQUIRE_INVALID_REQUEST', permanent: true })
+      .rejects.toMatchObject({ code: 'DOWNLOAD_INVALID_REQUEST', permanent: true })
     expect(qbAdds).toHaveLength(0)
     expect(trAdds).toHaveLength(0)
   })
@@ -427,7 +427,7 @@ describe('AcquireService', () => {
     writeFileSync(seed, Buffer.from(MP4))
     qbTorrents = [{ state: 'uploading', progress: 1, content_path: seed }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir, { defaultWaitMs: 2_000 }))
+    const service = new DownloadService(serviceOptions(dir, { defaultWaitMs: 2_000 }))
     const ref = storeReleaseLinks({ downloadUrl: `${filesUrl}/1/download?link=x` })
     const result = await service.submit({ ref, title: 'Rel' })
     expect(result.state).toBe('completed')
@@ -436,12 +436,12 @@ describe('AcquireService', () => {
   })
   it('rejects an unknown ref and a Prowlarr normalize failure as invalid input', async () => {
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     await expect(service.submit({ ref: 'pl_deadbeefcafe', title: 'X' }))
-      .rejects.toMatchObject({ code: 'ACQUIRE_INVALID_REQUEST', permanent: true })
+      .rejects.toMatchObject({ code: 'DOWNLOAD_INVALID_REQUEST', permanent: true })
     routes['/5/download'] = { status: 500, body: '{"message":"Failed to normalize provided link"}' }
     const error = await service.submit({ downloadUrl: `${filesUrl}/5/download`, title: 'Y' }).catch(error => error)
-    expect(error).toMatchObject({ code: 'ACQUIRE_INVALID_REQUEST', permanent: true })
+    expect(error).toMatchObject({ code: 'DOWNLOAD_INVALID_REQUEST', permanent: true })
     expect(String(error.message)).toContain('fresh ref')
     expect(qbAdds).toHaveLength(0)
     expect(trAdds).toHaveLength(0)
@@ -452,7 +452,7 @@ describe('AcquireService', () => {
     // Nothing listens on port 54321: connection refused (the request
     // provably never arrived) on the first backend. Port 9 would do the
     // same, but undici rejects it as "bad port" before connecting.
-    const service = new AcquireService(serviceOptions(dir, { qbittorrent: { url: 'http://127.0.0.1:54321' } }))
+    const service = new DownloadService(serviceOptions(dir, { qbittorrent: { url: 'http://127.0.0.1:54321' } }))
     const result = await service.submit({ magnet: MAGNET })
     expect(result.backend).toBe('transmission')
     expect(result.state).toBe('downloading')
@@ -461,19 +461,19 @@ describe('AcquireService', () => {
   it('resubmits resolve by content identity (one backend torrent, one handle)', async () => {
     qbTorrents = [{ state: 'downloading', progress: 0.4 }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const first = await service.submit({ magnet: MAGNET, title: 'Film' })
     expect(first.backend).toBe('qbittorrent')
     expect(qbAdds).toHaveLength(1)
     const second = await service.submit({ magnet: MAGNET, title: 'Film' })
-    expect(second.handle).toBe(first.handle)
+    expect(second.id).toBe(first.id)
     expect(second.state).toBe('downloading')
     expect(qbAdds).toHaveLength(1)
   })
   it('resubmits after completion replay without re-fetching', async () => {
     routes['/doc2'] = { status: 200, body: '%PDF-1.4 fake-bytes' }
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const first = await service.submit({ url: `${filesUrl}/doc2`, title: 'Doc' })
     expect(first.state).toBe('completed')
     const second = await service.submit({ url: `${filesUrl}/doc2`, title: 'Doc' })
@@ -482,12 +482,12 @@ describe('AcquireService', () => {
   it('failed records allow a fresh attempt under a new handle', async () => {
     qbTorrents = [{ state: 'missingFiles', progress: 0.9 }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const failed = await service.submit({ magnet: MAGNET })
     expect(failed.state).toBe('failed')
     qbTorrents = [{ state: 'downloading', progress: 0.2 }]
     const retry = await service.submit({ magnet: MAGNET })
-    expect(retry.handle).not.toBe(failed.handle)
+    expect(retry.id).not.toBe(failed.id)
     expect(retry.state).toBe('downloading')
     expect(qbAdds).toHaveLength(2)
   })
@@ -495,7 +495,7 @@ describe('AcquireService', () => {
     qbAddStatus = 500 // the add POST landed, the response did not
     qbTorrents = [{ state: 'downloading', progress: 0.3 }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const result = await service.submit({ magnet: MAGNET })
     expect(result.backend).toBe('qbittorrent')
     expect(result.state).toBe('downloading')
@@ -507,7 +507,7 @@ describe('AcquireService', () => {
     qbTorrents = []
     trTorrents = [{ hashString: 'abcdef0123456789', status: 4, percentDone: 0.1, error: 0, leftUntilDone: 10 }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const result = await service.submit({ magnet: MAGNET })
     expect(result.backend).toBe('transmission')
     expect(result.state).toBe('downloading')
@@ -522,7 +522,7 @@ describe('AcquireService', () => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
       })
     }) as unknown as typeof fetch
-    const stuck = new AcquireService(serviceOptions(dir, { fetchFn: hangingFetch, clientTimeoutMs: 100 }))
+    const stuck = new DownloadService(serviceOptions(dir, { fetchFn: hangingFetch, clientTimeoutMs: 100 }))
     // Submit hangs, then the verify probe hangs too: uncertain, no failover.
     await expect(stuck.submit({ magnet: MAGNET })).rejects.toThrow(/uncertain/)
     expect(calls).toBe(2)
@@ -530,7 +530,7 @@ describe('AcquireService', () => {
     // submit never landed), so the resubmit honestly reports missing after
     // exactly one fresh attempt — the uncertain key never wedges.
     qbTorrents = []
-    const recovered = new AcquireService(serviceOptions(dir))
+    const recovered = new DownloadService(serviceOptions(dir))
     const retry = await recovered.submit({ magnet: MAGNET })
     expect(retry.backend).toBe('qbittorrent')
     expect(retry.state).toBe('missing')
@@ -541,7 +541,7 @@ describe('AcquireService', () => {
     const dir = tmpRoot()
     const options = serviceOptions(dir)
     delete (options as unknown as Record<string, unknown>).qbittorrent
-    const service = new AcquireService(options)
+    const service = new DownloadService(options)
     const result = await service.submit({ magnet: MAGNET })
     expect(result.backend).toBe('transmission')
     expect(result.state).toBe('downloading')
@@ -549,11 +549,11 @@ describe('AcquireService', () => {
   it('checkSubmit replays by content identity and stays silent otherwise', async () => {
     qbTorrents = [{ state: 'downloading', progress: 0.4 }]
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
+    const service = new DownloadService(serviceOptions(dir))
     const first = await service.submit({ magnet: MAGNET })
     await expect(service.checkSubmit({ magnet: MAGNET })).resolves.toEqual({
       kind: 'replay',
-      value: expect.objectContaining({ handle: first.handle, state: 'downloading' }),
+      value: expect.objectContaining({ id: first.id, state: 'downloading' }),
     })
     await expect(service.checkSubmit({ magnet: 'magnet:?xt=urn:btih:0000000000000000000000000000000000000000' }))
       .resolves.toEqual({ kind: 'unknown' })
@@ -570,34 +570,34 @@ describe('AcquireService', () => {
     expect(refKeyFor('https://prowlarr/1/download?apikey=secret')).toMatch(/^ref-sha:[0-9a-f]{64}$/)
   })
   it('classifies pre-queue transport failures for safe failover', () => {
-    const refused = new AcquisitionError('request failed', 'ACQUIRE_BACKEND_ERROR', {
+    const refused = new DownloadError('request failed', 'DOWNLOAD_BACKEND_ERROR', {
       cause: new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) }),
     })
     expect(isDefinitePreQueue(refused)).toBe(true)
-    const dns = new AcquisitionError('request failed', 'ACQUIRE_BACKEND_ERROR', {
+    const dns = new DownloadError('request failed', 'DOWNLOAD_BACKEND_ERROR', {
       cause: Object.assign(new Error('getaddrinfo'), { code: 'ENOTFOUND' }),
     })
     expect(isDefinitePreQueue(dns)).toBe(true)
-    expect(isDefinitePreQueue(new AcquisitionError('timed out', 'ACQUIRE_BACKEND_ERROR', {
+    expect(isDefinitePreQueue(new DownloadError('timed out', 'DOWNLOAD_BACKEND_ERROR', {
       cause: new Error('The operation was aborted due to timeout'),
     }))).toBe(false)
-    expect(isDefinitePreQueue(new AcquisitionError('boom', 'ACQUIRE_BACKEND_ERROR'))).toBe(false)
+    expect(isDefinitePreQueue(new DownloadError('boom', 'DOWNLOAD_BACKEND_ERROR'))).toBe(false)
   })
   it('validates sources and handles, and records backend failures', async () => {
     const dir = tmpRoot()
-    const service = new AcquireService(serviceOptions(dir))
-    await expect(service.submit({})).rejects.toMatchObject({ code: 'ACQUIRE_INVALID_REQUEST' })
-    await expect(service.submit({ magnet: MAGNET, url: `${filesUrl}/x` })).rejects.toMatchObject({ code: 'ACQUIRE_INVALID_REQUEST' })
-    await expect(service.status('acq_nope')).rejects.toMatchObject({ code: 'ACQUIRE_NOT_FOUND' })
+    const service = new DownloadService(serviceOptions(dir))
+    await expect(service.submit({})).rejects.toMatchObject({ code: 'DOWNLOAD_INVALID_REQUEST' })
+    await expect(service.submit({ magnet: MAGNET, url: `${filesUrl}/x` })).rejects.toMatchObject({ code: 'DOWNLOAD_INVALID_REQUEST' })
+    await expect(service.status('dl_nope')).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_FOUND' })
     routes['/plain'] = { status: 200, body: 'just words' }
-    const picky = new AcquireService(serviceOptions(dir, { selection: { accept: ['video'] } }))
-    await expect(picky.submit({ url: `${filesUrl}/plain` })).rejects.toMatchObject({ code: 'ACQUIRE_SELECT_REJECTED' })
+    const picky = new DownloadService(serviceOptions(dir, { selection: { accept: ['video'] } }))
+    await expect(picky.submit({ url: `${filesUrl}/plain` })).rejects.toMatchObject({ code: 'DOWNLOAD_SELECT_REJECTED' })
     qbTorrents = [{ state: 'missingFiles', progress: 0.9 }]
     const failed = await service.submit({ magnet: MAGNET })
     expect(failed.state).toBe('failed')
     expect(failed.error).toContain('qBittorrent')
     // Terminal records replay.
-    await expect(service.status(failed.handle)).resolves.toMatchObject({ state: 'failed' })
+    await expect(service.status(failed.id)).resolves.toMatchObject({ state: 'failed' })
   })
 })
 
@@ -606,9 +606,9 @@ describe('AcquireService', () => {
 describe('config', () => {
   it('falls back to environment then constants', () => {
     const env = (name: string): string | undefined =>
-      ({ PROWLARR_API_KEY: 'env-key', PROWLARR_URL: 'http://env:9696', QBITTORRENT_PASSWORD: 'qp', ACQUIRE_DOWNLOAD_DIR: '/data' })[name]
+      ({ PROWLARR_API_KEY: 'env-key', PROWLARR_URL: 'http://env:9696', QBITTORRENT_PASSWORD: 'qp', DOWNLOAD_DIR: '/data' })[name]
     expect(resolveConfig({}, env)).toMatchObject({
-      prowlarrApiKey: 'env-key', prowlarrUrl: 'http://env:9696', toolPrefix: 'acquire',
+      prowlarrApiKey: 'env-key', prowlarrUrl: 'http://env:9696', toolPrefix: 'download',
       qbittorrentPassword: 'qp', downloadDir: '/data', torrentClients: ['qbittorrent', 'transmission'],
       selectMode: 'all', importMode: 'hardlink',
     })
@@ -617,7 +617,7 @@ describe('config', () => {
   it('treats schemastery-filled empty arrays as defaults', () => {
     // Schemastery validates a missing array as []; that must mean "default",
     // or a bare mount would reject every download (accept: [] matches nothing).
-    const validated = AcquisitionPlugin.Config({})
+    const validated = DownloadPlugin.Config({})
     expect(resolveConfig(validated, () => undefined)).toMatchObject({
       accept: ['*'],
       torrentClients: ['qbittorrent', 'transmission'],
@@ -632,7 +632,7 @@ describe('config', () => {
 
 // ── tools through the real registry ────────────────────────────────────────
 
-async function mount(config: AcquisitionPlugin.Config = {}): Promise<{
+async function mount(config: DownloadPlugin.Config = {}): Promise<{
   ctx: Context
   call: (name: string, args: unknown) => Promise<{ isError: boolean; value: unknown; content: ReadonlyArray<{ type: string; text?: string }> }>
 }> {
@@ -642,7 +642,7 @@ async function mount(config: AcquisitionPlugin.Config = {}): Promise<{
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AcquisitionPlugin, config)
+  await ctx.plugin(DownloadPlugin, config)
   let n = 0
   const call = async (name: string, args: unknown): Promise<{ isError: boolean; value: unknown; content: ReadonlyArray<{ type: string; text?: string }> }> => {
     const batch = await ctx.tools.execute({
@@ -662,30 +662,31 @@ describe('registered tools', () => {
   it('registers both tools under the configured prefix', async () => {
     const { ctx } = await mount({ downloadDir: tmpRoot(), toolPrefix: 'dl' })
     const names = ctx.tools.getAll().map(tool => tool.name)
-    expect(names).toContain('dl_submit')
+    expect(names).toContain('dl_file')
     expect(names).toContain('dl_status')
-    expect(names).not.toContain('acquire_submit')
+    expect(names).toContain('list_dls')
+    expect(names).not.toContain('download_file')
   })
   it('submits and polls through the registry with rendered text', async () => {
     routes['/doc'] = { status: 200, body: '%PDF-1.4 fake-bytes' }
     const { call } = await mount({ downloadDir: tmpRoot(), allowPrivateHosts: true })
-    const submitted = await call('acquire_submit', { url: `${filesUrl}/doc`, title: 'Doc' })
+    const submitted = await call('download_file', { url: `${filesUrl}/doc`, title: 'Doc' })
     expect(submitted.isError).toBe(false)
-    const value = submitted.value as AcquireResult
+    const value = submitted.value as DownloadResult
     expect(value.state).toBe('completed')
     expect(value.files).toHaveLength(1)
     expect(textOf(submitted)).toContain('completed')
     expect(textOf(submitted)).toContain('.pdf')
-    const polled = await call('acquire_status', { handle: value.handle })
+    const polled = await call('download_status', { id: value.id })
     expect(polled.isError).toBe(false)
-    expect((polled.value as AcquireResult).state).toBe('completed')
+    expect((polled.value as DownloadResult).state).toBe('completed')
   })
   it('reports invalid input as tool errors', async () => {
     const { call } = await mount({ downloadDir: tmpRoot(), allowPrivateHosts: true })
-    expect((await call('acquire_submit', {})).isError).toBe(true)
-    expect((await call('acquire_submit', { url: `${filesUrl}/x`, waitMs: -1 })).isError).toBe(true)
-    expect((await call('acquire_status', { handle: '' })).isError).toBe(true)
-    expect((await call('acquire_status', { handle: 'acq_nope' })).isError).toBe(true)
+    expect((await call('download_file', {})).isError).toBe(true)
+    expect((await call('download_file', { url: `${filesUrl}/x`, waitMs: -1 })).isError).toBe(true)
+    expect((await call('download_status', { id: '' })).isError).toBe(true)
+    expect((await call('download_status', { id: 'dl_nope' })).isError).toBe(true)
   })
   it('logs called/done lines for ops', async () => {
     routes['/song'] = { status: 200, body: 'ID3 fake-bytes' }
@@ -693,29 +694,29 @@ describe('registered tools', () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
     let lines: string[] = []
     try {
-      const submitted = await call('acquire_submit', { url: `${filesUrl}/song`, title: 'Song' })
+      const submitted = await call('download_file', { url: `${filesUrl}/song`, title: 'Song' })
       expect(submitted.isError).toBe(false)
-      await call('acquire_status', { handle: (submitted.value as AcquireResult).handle })
+      await call('download_status', { id: (submitted.value as DownloadResult).id })
       lines = spy.mock.calls.map(args => String(args[0]))
     } finally {
       spy.mockRestore()
     }
-    expect(lines.some(line => line.includes('[acquire_submit] called') && line.includes('title="Song"'))).toBe(true)
-    expect(lines.some(line => line.includes('[acquire_submit] done') && line.includes('state='))).toBe(true)
-    expect(lines.some(line => line.includes('[acquire_status]') && line.includes('state='))).toBe(true)
+    expect(lines.some(line => line.includes('[download_file] called') && line.includes('title="Song"'))).toBe(true)
+    expect(lines.some(line => line.includes('[download_file] done') && line.includes('state='))).toBe(true)
+    expect(lines.some(line => line.includes('[download_status]') && line.includes('state='))).toBe(true)
   })
 })
 
 describe('ops-log source labels', () => {
   it('labels refs, urls, and magnets without secrets', () => {
-    expect(AcquisitionPlugin.describeAcquireSource({ ref: 'pl_abc', title: 'T' })).toBe('ref=pl_abc title="T"')
-    const labeled = AcquisitionPlugin.describeAcquireSource({ downloadUrl: 'https://ix.example/dl?apikey=SECRET&x=1' })
+    expect(DownloadPlugin.describeDownloadSource({ ref: 'pl_abc', title: 'T' })).toBe('ref=pl_abc title="T"')
+    const labeled = DownloadPlugin.describeDownloadSource({ downloadUrl: 'https://ix.example/dl?apikey=SECRET&x=1' })
     expect(labeled).toBe('downloadUrl=https://ix.example/…')
     expect(labeled).not.toContain('SECRET')
-    expect(AcquisitionPlugin.describeAcquireSource({ magnet: 'magnet:?xt=urn:btih:ABC' })).toBe('magnet=magnet:<…>')
-    expect(AcquisitionPlugin.describeAcquireSource({})).toBe('source=(none)')
+    expect(DownloadPlugin.describeDownloadSource({ magnet: 'magnet:?xt=urn:btih:ABC' })).toBe('magnet=magnet:<…>')
+    expect(DownloadPlugin.describeDownloadSource({})).toBe('source=(none)')
   })
   it('bounds long titles', () => {
-    expect(AcquisitionPlugin.describeAcquireSource({ ref: 'r', title: 't'.repeat(100) })).toBe(`ref=r title="${'t'.repeat(60)}…"`)
+    expect(DownloadPlugin.describeDownloadSource({ ref: 'r', title: 't'.repeat(100) })).toBe(`ref=r title="${'t'.repeat(60)}…"`)
   })
 })

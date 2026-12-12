@@ -2,11 +2,11 @@
  * Shared shapes for the acquisition arm.
  *
  * The lifecycle mirrors the reference `DownloadClient`/`ClientStatus` pair:
- * submit a payload, get back an opaque handle, poll the handle until it
- * reaches a terminal state. Handles are persisted in a JSON store so a
+ * submit a payload, get back an opaque id, poll the id until it
+ * reaches a terminal state. Ids are persisted in a JSON store so a
  * poll after an agent restart still resolves.
  *
- * @module dsh-tool-acquisition/types
+ * @module dsh-tool-download/types
  */
 
 /** Torrent backends, tried in configured order. */
@@ -15,7 +15,7 @@ export const TORRENT_CLIENTS = ['qbittorrent', 'transmission'] as const
 export type TorrentClientName = (typeof TORRENT_CLIENTS)[number]
 
 /** Download states. `completed`/`failed`/`missing` are terminal. */
-export type AcquireState = 'queued' | 'downloading' | 'completed' | 'failed' | 'missing'
+export type DownloadState = 'queued' | 'downloading' | 'completed' | 'failed' | 'missing'
 
 /** How completed files enter the workspace (the *arr convention). */
 export type ImportMode = 'hardlink' | 'copy' | 'move' | 'inplace'
@@ -24,20 +24,20 @@ export type ImportMode = 'hardlink' | 'copy' | 'move' | 'inplace'
 export type SelectMode = 'all' | 'largest'
 
 /** Stable failure codes. Messages never contain secrets. */
-export type AcquisitionErrorCode =
-  | 'ACQUIRE_NOT_CONFIGURED'
-  | 'ACQUIRE_INVALID_REQUEST'
-  | 'ACQUIRE_UNSAFE_URL'
-  | 'ACQUIRE_FETCH_ERROR'
-  | 'ACQUIRE_TOO_LARGE'
-  | 'ACQUIRE_INVALID_TORRENT'
-  | 'ACQUIRE_NO_BACKEND'
-  | 'ACQUIRE_BACKEND_ERROR'
-  | 'ACQUIRE_BACKEND_AUTH'
-  | 'ACQUIRE_PROWLARR_AUTH'
-  | 'ACQUIRE_NOT_FOUND'
-  | 'ACQUIRE_UNSUPPORTED'
-  | 'ACQUIRE_SELECT_REJECTED'
+export type DownloadErrorCode =
+  | 'DOWNLOAD_NOT_CONFIGURED'
+  | 'DOWNLOAD_INVALID_REQUEST'
+  | 'DOWNLOAD_UNSAFE_URL'
+  | 'DOWNLOAD_FETCH_ERROR'
+  | 'DOWNLOAD_TOO_LARGE'
+  | 'DOWNLOAD_INVALID_TORRENT'
+  | 'DOWNLOAD_NO_BACKEND'
+  | 'DOWNLOAD_BACKEND_ERROR'
+  | 'DOWNLOAD_BACKEND_AUTH'
+  | 'DOWNLOAD_PROWLARR_AUTH'
+  | 'DOWNLOAD_NOT_FOUND'
+  | 'DOWNLOAD_UNSUPPORTED'
+  | 'DOWNLOAD_SELECT_REJECTED'
 
 /** A Prowlarr release reference, as returned by `prowlarr_search` (redacted form). */
 export interface ProwlarrReleaseRef {
@@ -52,26 +52,26 @@ export interface ProwlarrReleaseRef {
   title?: string
 }
 
-/** One acquired content file. */
-export interface AcquiredFile {
+/** One downloaded content file. */
+export interface DownloadedFile {
   path: string
   size: number
   mime: string
 }
 
 /** Submit/poll result. `files` is populated once `state` is `completed`. */
-export interface AcquireResult {
-  handle: string
-  state: AcquireState
+export interface DownloadResult {
+  id: string
+  state: DownloadState
   progress: number
-  files: AcquiredFile[]
+  files: DownloadedFile[]
   error?: string
   backend?: string
 }
 
 /** Backend poll answer (Haven `ClientStatus` shape). */
 export interface BackendStatus {
-  state: AcquireState
+  state: DownloadState
   progress: number
   contentPath?: string
   files: string[]
@@ -85,23 +85,22 @@ export interface TorrentPayload {
   infoHash?: string
 }
 
-/** Persisted submit record. The backend `handle` is backend-opaque JSON. */
-export interface StoredAcquisition {
+/** Persisted submit record. The `backendHandle` is backend-opaque JSON. */
+export interface StoredDownload {
   id: string
   backend: string
-  handle: Record<string, unknown>
+  backendHandle: Record<string, unknown>
   title: string
   createdAt: string
   updatedAt: string
-  state: AcquireState
+  state: DownloadState
   progress: number
-  files: AcquiredFile[]
+  files: DownloadedFile[]
   error?: string
   /**
    * Owning session id (`String(agent.id)` of the submitting agent).
    * Recovery is session-scoped: only this session may list or poll the
-   * handle. Absent on pre-session records (treated as globally visible
-   * for migration; new submits always stamp it).
+   * id. Absent only on agentless submits (visible to any caller).
    */
   ownerSessionId?: string
   /**
@@ -114,9 +113,9 @@ export interface StoredAcquisition {
   aliases?: string[]
 }
 
-/** One pending acquisition as returned to the model by `_pending`. */
-export interface PendingAcquisition {
-  handle: string
+/** One pending download as returned to the model by `list_downloads`. */
+export interface PendingDownload {
+  id: string
   title: string
   state: 'queued' | 'downloading'
   progress: number
@@ -127,12 +126,12 @@ export interface PendingAcquisition {
   error?: string
 }
 
-/** Rediscovery result: every pending acquisition owned by the caller session. */
+/** Rediscovery result: every pending download owned by the caller session. */
 export interface PendingList {
-  pending: PendingAcquisition[]
+  pending: PendingDownload[]
 }
 
 /** Whether a state is terminal (`completed`/`failed`/`missing`). */
-export function isTerminalState(state: AcquireState): boolean {
+export function isTerminalState(state: DownloadState): boolean {
   return state === 'completed' || state === 'failed' || state === 'missing'
 }

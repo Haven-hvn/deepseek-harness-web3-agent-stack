@@ -3,11 +3,11 @@
  * `acquisition/clients/transmission.py` (session-id handshake, torrent-add
  * with labels, torrent-get polling).
  *
- * @module dsh-tool-acquisition/transmission
+ * @module dsh-tool-download/transmission
  */
 
 import { magnetInfoHash, parseTorrent } from './bencode.ts'
-import { AcquisitionError } from './errors.ts'
+import { DownloadError } from './errors.ts'
 import type { FetchFn } from './fetch.ts'
 import { applyPathMappings } from './importer.ts'
 import { redactText } from './redact.ts'
@@ -42,7 +42,7 @@ export class TransmissionClient {
   private sessionId = ''
 
   constructor(private readonly options: TransmissionOptions) {
-    if (options.url === '') throw new AcquisitionError('transmissionUrl is not configured', 'ACQUIRE_NOT_CONFIGURED', { permanent: true })
+    if (options.url === '') throw new DownloadError('transmissionUrl is not configured', 'DOWNLOAD_NOT_CONFIGURED', { permanent: true })
     const base = options.url.replace(/\/+$/, '')
     this.rpcUrl = base.endsWith('/rpc') ? base : `${base}/transmission/rpc`
     this.password = options.password ?? ''
@@ -73,40 +73,40 @@ export class TransmissionClient {
           signal: signal !== undefined ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs),
         })
       } catch (error: unknown) {
-        throw new AcquisitionError(this.redact(`Transmission RPC failed: ${String(error)}`), 'ACQUIRE_BACKEND_ERROR', { cause: error })
+        throw new DownloadError(this.redact(`Transmission RPC failed: ${String(error)}`), 'DOWNLOAD_BACKEND_ERROR', { cause: error })
       }
       if (response.status === 409) {
         this.sessionId = response.headers.get(SESSION_HEADER) ?? ''
         continue
       }
-      if (response.status === 401) throw new AcquisitionError('Transmission rejected credentials', 'ACQUIRE_BACKEND_AUTH', { permanent: true })
+      if (response.status === 401) throw new DownloadError('Transmission rejected credentials', 'DOWNLOAD_BACKEND_AUTH', { permanent: true })
       if (response.status >= 400) {
-        throw new AcquisitionError(this.redact(`Transmission RPC HTTP ${response.status}`), 'ACQUIRE_BACKEND_ERROR')
+        throw new DownloadError(this.redact(`Transmission RPC HTTP ${response.status}`), 'DOWNLOAD_BACKEND_ERROR')
       }
       let data: { result?: unknown; arguments?: unknown }
       try {
         data = (await response.json()) as { result?: unknown; arguments?: unknown }
       } catch (error: unknown) {
-        throw new AcquisitionError('Transmission returned invalid JSON', 'ACQUIRE_BACKEND_ERROR', { cause: error })
+        throw new DownloadError('Transmission returned invalid JSON', 'DOWNLOAD_BACKEND_ERROR', { cause: error })
       }
       const result = String(data.result ?? '')
       if (method === 'torrent-add' && result.toLowerCase().includes('duplicate')) {
         return (data.arguments as Record<string, unknown> | undefined) ?? {}
       }
       if (result !== 'success') {
-        throw new AcquisitionError(this.redact(`Transmission ${method}: ${String(data.result)}`), 'ACQUIRE_BACKEND_ERROR', {
+        throw new DownloadError(this.redact(`Transmission ${method}: ${String(data.result)}`), 'DOWNLOAD_BACKEND_ERROR', {
           permanent: method === 'torrent-add',
         })
       }
       return (data.arguments as Record<string, unknown> | undefined) ?? {}
     }
-    throw new AcquisitionError('Transmission session negotiation failed', 'ACQUIRE_BACKEND_ERROR')
+    throw new DownloadError('Transmission session negotiation failed', 'DOWNLOAD_BACKEND_ERROR')
   }
 
   /** Queue a torrent; returns a persistent handle. */
   async submit(payload: TorrentPayload, label: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
     if (payload.magnet === undefined && payload.torrent === undefined) {
-      throw new AcquisitionError('Transmission accepts torrents only', 'ACQUIRE_INVALID_REQUEST', { permanent: true })
+      throw new DownloadError('Transmission accepts torrents only', 'DOWNLOAD_INVALID_REQUEST', { permanent: true })
     }
     const args: Record<string, unknown> = { paused: false }
     if ((this.options.downloadDir ?? '') !== '') args['download-dir'] = this.options.downloadDir
@@ -125,7 +125,7 @@ export class TransmissionClient {
       ?? (result['torrent-duplicate'] as Record<string, unknown> | undefined)
       ?? {}
     const hash = String(added['hashString'] ?? infoHash ?? '').toLowerCase()
-    if (hash === '') throw new AcquisitionError('Transmission did not report an info-hash', 'ACQUIRE_BACKEND_ERROR', { permanent: true })
+    if (hash === '') throw new DownloadError('Transmission did not report an info-hash', 'DOWNLOAD_BACKEND_ERROR', { permanent: true })
     return { info_hash: hash, label }
   }
 

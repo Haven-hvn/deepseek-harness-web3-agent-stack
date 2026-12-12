@@ -68,7 +68,7 @@ describe('agent docs', () => {
       'bankr_claim',
       'bankr_plan',
       'get_balances',
-      'acquire_submit',
+      'download_file',
       'prowlarr_search',
       'InsufficientBalance',
       'MarketCapNotReached',

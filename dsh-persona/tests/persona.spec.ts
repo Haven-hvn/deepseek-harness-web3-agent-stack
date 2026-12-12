@@ -21,14 +21,14 @@ describe('media-request steering', () => {
       expect(text).toContain('random <artist> album')
       expect(text).toMatch(/never (say playback|open)/)
       expect(text).toContain('Wikipedia')
-      expect(text).toContain('acquire_submit')
+      expect(text).toContain('download_file')
       expect(text).toContain('never silently fall back to')
     })
   }
 
   it('tool descriptions carry the same routing without any persona', async () => {
     const prowlarr = await readFile(new URL('../../../dsh-arrr/dsh-tool-prowlarr/src/index.ts', import.meta.url), 'utf8')
-    const acquisition = await readFile(new URL('../../dsh-tool-acquisition/src/index.ts', import.meta.url), 'utf8')
+    const acquisition = await readFile(new URL('../../dsh-tool-download/src/index.ts', import.meta.url), 'utf8')
     expect(prowlarr).toContain('FIRST tool for any media request')
     expect(prowlarr).toContain('a random <artist> album')
     expect(acquisition).toContain('how listen/play/watch/read requests are fulfilled')

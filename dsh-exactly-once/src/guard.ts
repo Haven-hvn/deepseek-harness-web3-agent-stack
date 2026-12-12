@@ -43,7 +43,7 @@ import type { CheckCommittedFn, LastOutcome } from './types.ts'
  * Error codes whose effects may already have committed: a retry must be
  * checked, never blind. `undefined` (an unclassified throw, which carries
  * no structured identity) counts as ambiguous too. Classified tool and
- * validation failures (`INVALID_ARGS`, treasury denials, `ACQUIRE_*`)
+ * validation failures (`INVALID_ARGS`, treasury denials, `DOWNLOAD_*`)
  * are never stamped.
  */
 const AMBIGUOUS_CODES = new Set(['TOOL_TIMEOUT', 'ABORTED', 'ABORTED_BEFORE_DISPATCH'])

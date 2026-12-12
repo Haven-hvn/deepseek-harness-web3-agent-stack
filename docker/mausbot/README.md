@@ -102,7 +102,7 @@ For phone/other-device pairing, publish `8799` on the host LAN interface and set
 ## What's inside
 
 - **OpenMausBot** (`ghcr.io/milind-soni/openmausbot`) with **Haven Web3 (`dsh`)** pre-configured as the default engine (approval cards, multi-bot rooms, mobile/desktop pairing, built-in Chromium browser).
-- **DeepSeek Harness (`@deepseek-ai/dsh`)** `acp` profile preloaded with 15 web3 plugins: `dsh-wallet`, `dsh-wallet-ethereum`, `dsh-wallet-tools`, `dsh-treasury`, `dsh-storage-synapse`, `dsh-arkiv`, `dsh-erc8004`, `dsh-bankr-launch`, `dsh-haven-aol`, `dsh-persona`, `dsh-tool-prowlarr`, `dsh-tool-acquisition`, `dsh-observatory`, `dsh-exactly-once`, `dsh-agent-herald`.
+- **DeepSeek Harness (`@deepseek-ai/dsh`)** `acp` profile preloaded with 15 web3 plugins: `dsh-wallet`, `dsh-wallet-ethereum`, `dsh-wallet-tools`, `dsh-treasury`, `dsh-storage-synapse`, `dsh-arkiv`, `dsh-erc8004`, `dsh-bankr-launch`, `dsh-haven-aol`, `dsh-persona`, `dsh-tool-prowlarr`, `dsh-tool-download`, `dsh-observatory`, `dsh-exactly-once`, `dsh-agent-herald`.
 - **Media pipeline**: Prowlarr (pre-seeded public indexers), `qbittorrent-nox`, `yt-dlp`, `ffmpeg`, `python3-mutagen`.
 
 ## Security & testnet posture
