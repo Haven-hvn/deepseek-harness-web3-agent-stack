@@ -27,7 +27,7 @@ describe('media-request steering', () => {
   }
 
   it('tool descriptions carry the same routing without any persona', async () => {
-    const prowlarr = await readFile(new URL('../../dsh-tool-prowlarr/src/index.ts', import.meta.url), 'utf8')
+    const prowlarr = await readFile(new URL('../../../dsh-arrr/dsh-tool-prowlarr/src/index.ts', import.meta.url), 'utf8')
     const acquisition = await readFile(new URL('../../dsh-tool-acquisition/src/index.ts', import.meta.url), 'utf8')
     expect(prowlarr).toContain('FIRST tool for any media request')
     expect(prowlarr).toContain('a random <artist> album')

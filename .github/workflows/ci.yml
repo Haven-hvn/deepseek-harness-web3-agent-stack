@@ -28,6 +28,7 @@ jobs:
             && git remote add origin https://github.com/Haven-hvn/haven-aol.git \
             && git fetch -q --depth 1 origin 2fc5bbfba170d7665b902fefb1ed8605ae14535c \
             && git checkout -q FETCH_HEAD && cd ..
+          git clone -q --depth 1 --branch main https://github.com/Haven-hvn/dsh-arrr.git dsh-arrr
           # dsh-bankr-launch's @bankr/launch-sdk comes from npm (pinned
           # in its package.json) — no sibling clone needed.
 
@@ -49,6 +50,13 @@ jobs:
           corepack enable
           corepack prepare pnpm@11 --activate
           pnpm --version
+
+      - name: Build sibling dsh-arrr
+        run: |
+          set -euo pipefail
+          # dsh-tool-acquisition depends on dsh-tool-prowlarr via
+          # file:../../dsh-arrr/...; its lib/ must exist before stack install.
+          cd ../dsh-arrr && pnpm install --no-frozen-lockfile --ignore-scripts && pnpm -r run build
 
       - name: Install
         run: pnpm install --no-frozen-lockfile

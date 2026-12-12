@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "3.20.0-alpha.2",
-    "dsh-tool-prowlarr": "workspace:*"
+    "dsh-tool-prowlarr": "file:../../dsh-arrr/dsh-tool-prowlarr"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0-alpha.2",

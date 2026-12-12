@@ -81,8 +81,25 @@ COPY dsh-erc8004/ /opt/stack/dsh-erc8004/
 COPY dsh-bankr-launch/ /opt/stack/dsh-bankr-launch/
 COPY dsh-haven-aol/ /opt/stack/dsh-haven-aol/
 COPY dsh-persona/ /opt/stack/dsh-persona/
-COPY dsh-tool-prowlarr/ /opt/stack/dsh-tool-prowlarr/
-COPY dsh-tool-gazelle/ /opt/stack/dsh-tool-gazelle/
+# dsh-tool-prowlarr / dsh-tool-gazelle moved to the sibling dsh-arrr repo;
+# clone it in-image (like haven-aol below) rather than COPY from ../dsh-arrr,
+# which is outside this build context. Point DSH_ARRR_REPO at dsh-arrr's
+# remote (or a local path mirror) and DSH_ARRR_REF at the desired ref.
+# Clone lands at /dsh-arrr and is kept: dsh-tool-acquisition resolves
+# file:../../dsh-arrr/dsh-tool-prowlarr (= /dsh-arrr) at pnpm install.
+ARG DSH_ARRR_REPO=https://github.com/Haven-hvn/dsh-arrr.git
+ARG DSH_ARRR_REF=main
+# Pre-build the clone: dsh-tool-acquisition's file:../../dsh-arrr/dsh-tool-prowlarr
+# dep snapshots lib/ at stack install time, and the copies under /opt/stack must
+# join the stack workspace (below) so pnpm installs their peers and builds them.
+RUN git clone -q --depth 1 --branch "$DSH_ARRR_REF" "$DSH_ARRR_REPO" /dsh-arrr \
+    && cd /dsh-arrr && pnpm install --no-frozen-lockfile --ignore-scripts \
+    && pnpm -r --workspace-concurrency=1 run build \
+    && cp -a /dsh-arrr/dsh-tool-prowlarr /opt/stack/dsh-tool-prowlarr \
+    && cp -a /dsh-arrr/dsh-tool-gazelle /opt/stack/dsh-tool-gazelle \
+    && rm -rf /opt/stack/dsh-tool-prowlarr/node_modules /opt/stack/dsh-tool-gazelle/node_modules
+RUN sed -i '/^  - dsh-goal-autonomy$/a\  - dsh-tool-prowlarr\n  - dsh-tool-gazelle' /opt/stack/pnpm-workspace.yaml \
+    && grep -A2 'dsh-goal-autonomy' /opt/stack/pnpm-workspace.yaml
 COPY dsh-tool-acquisition/ /opt/stack/dsh-tool-acquisition/
 COPY dsh-observatory/ /opt/stack/dsh-observatory/
 COPY dsh-exactly-once/ /opt/stack/dsh-exactly-once/

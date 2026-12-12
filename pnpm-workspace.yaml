@@ -10,8 +10,6 @@ packages:
   - dsh-erc8004
   - dsh-haven-aol
   - dsh-bankr-launch
-  - dsh-tool-prowlarr
-  - dsh-tool-gazelle
   - dsh-tool-acquisition
   - dsh-observatory
   - dsh-exactly-once

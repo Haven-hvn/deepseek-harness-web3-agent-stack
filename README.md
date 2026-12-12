@@ -34,8 +34,8 @@ dsh plugin --profile <name> add /path/to/dsh-haven/<package>
 | [`dsh-storage-synapse`](./dsh-storage-synapse) | `SynapseStorageAdapter` + `StorageBackend` pinning | `ctx.synapse` + `synapse_pin` / `synapse_pin_status` agent tools; every node request wallet-signed per operation |
 | [`dsh-wallet-tools`](./dsh-wallet-tools) | wallet address/balance exposure (replaces hard-coded persona) | `wallet_info` tool via `ctx.tools` + `ctx.wallet.address()` live (no hard-coded `0x...`) |
 | [`dsh-persona`](./dsh-persona) | Haven persona / system instructions | `agent/request` composition; generic instruction to call `wallet_info` when address/balance/funding asked |
-| [`dsh-tool-prowlarr`](./dsh-tool-prowlarr) | Prowlarr indexer search bridge (use-case agnostic) | `prowlarr_indexers` / `prowlarr_search` read-only tools via `ctx.tools`; no wallet seam |
-| [`dsh-tool-gazelle`](./dsh-tool-gazelle) | Tracker-agnostic Gazelle music ontology & organically growing SQLite graph | Single progressive-disclosure `gazelle_music` tool via `ctx.tools` (rate-limited, transparent `/data/gazelle/graph.db`, optional read-only Prowlarr DB key fallback) |
+| [`dsh-tool-prowlarr`](../dsh-arrr/dsh-tool-prowlarr) | Moved to sibling `dsh-arrr` repo | See `../dsh-arrr/dsh-tool-prowlarr` |
+| [`dsh-tool-gazelle`](../dsh-arrr/dsh-tool-gazelle) | Moved to sibling `dsh-arrr` repo | See `../dsh-arrr/dsh-tool-gazelle` |
 | [`dsh-tool-acquisition`](./dsh-tool-acquisition) | Download/acquisition arm (Haven `acquisition/` port, torrent clients outsourced) | `acquire_submit` / `acquire_status` tools via `ctx.tools`; qBittorrent → Transmission failover, no wallet seam |
 
 ## Composition
